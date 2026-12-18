@@ -955,15 +955,29 @@ async function checkBackend(){
 }
 
 async function api(path, body){
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 40000);
-  try {
-    const res = await fetch(state.backend.base + path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DEMO_TOKEN },
-      body: JSON.stringify(body),
-      signal: ctrl.signal
-    });
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 40000);
+    let res;
+    try {
+      res = await fetch(state.backend.base + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DEMO_TOKEN },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+    } catch (error) {
+      // Transient network hiccup: retry once before giving up.
+      lastError = error;
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+      throw new Error('Could not reach the AI service. Please retry.');
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       const err = new Error(data?.error?.message || 'Request failed (' + res.status + ')');
@@ -971,9 +985,8 @@ async function api(path, body){
       throw err;
     }
     return data;
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastError || new Error('Request failed');
 }
 
 async function aiChat(prompt, history){
