@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" content="#070a18" />
+<meta name="description" content="SnapGenius AI — free in-browser demo of an AI chat, writer, translator and caption generator. Works instantly, no sign-up." />
+<meta property="og:title" content="SnapGenius AI — Free AI Chat, Writer & Translator" />
+<meta property="og:description" content="Chat, write emails and blogs, translate 100+ languages and generate captions — try the SnapGenius AI demo in your browser." />
+<meta property="og:type" content="website" />
+<title>SnapGenius AI — Free AI Chat, Writer & Translator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --bg:#070a18;
+  --bg-2:#0b1024;
+  --surface:#111730;
+  --surface-2:#161e3d;
+  --surface-3:#1c2549;
+  --line:rgba(255,255,255,.08);
+  --line-strong:rgba(255,255,255,.14);
+  --text:#eef1ff;
+  --muted:#9aa4cc;
+  --dim:#6f79a3;
+  --primary:#7c5cff;
+  --primary-2:#a855f7;
+  --cyan:#22d3ee;
+  --pink:#f472b6;
+  --green:#34d399;
+  --amber:#fbbf24;
+  --danger:#fb7185;
+  --grad:linear-gradient(135deg,#7c5cff 0%,#a855f7 48%,#22d3ee 100%);
+  --grad-soft:linear-gradient(135deg,rgba(124,92,255,.18),rgba(34,211,238,.10));
+  --radius:22px;
+  --shadow:0 18px 40px -18px rgba(0,0,0,.65);
+}
+[data-theme="light"]{
+  --bg:#f3f4fb;
+  --bg-2:#eceefa;
+  --surface:#ffffff;
+  --surface-2:#f5f6ff;
+  --surface-3:#eceeff;
+  --line:rgba(15,23,42,.08);
+  --line-strong:rgba(15,23,42,.14);
+  --text:#0d1226;
+  --muted:#5a6382;
+  --dim:#8a92b0;
+  --shadow:0 18px 40px -22px rgba(31,41,90,.35);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(124,92,255,.22), transparent 60%),
+    radial-gradient(700px 420px at 95% 0%, rgba(34,211,238,.14), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  min-height:100dvh;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,textarea,select{font-family:inherit;color:inherit}
+::selection{background:rgba(124,92,255,.35)}
+
+.app{
+  max-width:480px;
+  margin:0 auto;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  position:relative;
+  overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 180px);
+}
+@media (min-width:520px){
+  .app{border-left:1px solid var(--line);border-right:1px solid var(--line)}
+}
+
+/* ---------- top bar ---------- */
+.topbar{
+  display:flex;align-items:center;gap:10px;
+  padding:14px 16px 10px;
+  padding-top:calc(14px + env(safe-area-inset-top));
+  position:relative;z-index:5;
+}
+.brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.logo{
+  width:36px;height:36px;border-radius:12px;
+  background:var(--grad);
+  display:grid;place-items:center;
+  box-shadow:0 8px 20px -8px rgba(124,92,255,.8);
+  position:relative;overflow:hidden;
+}
+.logo::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);
+  transform:translateX(-120%);
+  animation:shine 4.5s ease-in-out infinite;
+}
+@keyframes shine{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.brand-name{font-weight:800;font-size:16px;letter-spacing:-.2px;white-space:nowrap}
+.brand-name span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-sub{font-size:10px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;margin-top:1px}
+
+.credit-pill{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 11px;border-radius:999px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  font-size:12.5px;font-weight:700;
+  transition:transform .15s ease;
+}
+.credit-pill:active{transform:scale(.95)}
+.credit-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.credit-pill .dot.low{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.credit-pill .dot.out{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+.icon-btn{
+  width:38px;height:38px;border-radius:12px;
+  display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);
+  transition:transform .15s ease,background .2s;
+}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.ghost{background:transparent;border-color:transparent}
+
+/* ---------- layout ---------- */
+main{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+main::-webkit-scrollbar{display:none}
+.screen{padding:4px 16px 28px;animation:fadeUp .4s cubic-bezier(.2,.7,.3,1) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 12px}
+.section-head h2{font-size:14px;margin:0;font-weight:800;letter-spacing:.01em}
+.section-head .link{font-size:12.5px;color:var(--primary-2);font-weight:700}
+
+/* ---------- hero ---------- */
+.greet{margin:8px 2px 16px}
+.greet .hello{font-size:12.5px;color:var(--muted);font-weight:600}
+.greet h1{font-size:25px;line-height:1.18;margin:6px 0 0;font-weight:800;letter-spacing:-.6px}
+
+.hero{
+  position:relative;overflow:hidden;
+  border-radius:26px;
+  padding:20px 18px 16px;
+  background:
+    radial-gradient(420px 200px at 88% -30%, rgba(34,211,238,.22), transparent 60%),
+    radial-gradient(360px 240px at -10% 110%, rgba(168,85,247,.30), transparent 60%),
+    linear-gradient(160deg,#151a3a,#0d1229 65%);
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:var(--shadow);
+}
+[data-theme="light"] .hero{
+  background:
+    radial-gradient(420px 200px at 88% -30%, rgba(34,211,238,.25), transparent 60%),
+    radial-gradient(360px 240px at -10% 110%, rgba(168,85,247,.28), transparent 60%),
+    linear-gradient(160deg,#ffffff,#f1f2ff 65%);
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--primary-2);
+  padding:5px 10px;border-radius:999px;
+  background:rgba(124,92,255,.14);
+  border:1px solid rgba(124,92,255,.3);
+}
+.hero h2{font-size:23px;line-height:1.16;margin:12px 0 8px;font-weight:800;letter-spacing:-.5px}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0 0 14px;font-size:13px;line-height:1.55;color:var(--muted);max-width:92%}
+
+.hero-input{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(9,13,32,.72);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:16px;padding:6px 6px 6px 14px;
+  transition:border-color .2s,box-shadow .2s;
+}
+[data-theme="light"] .hero-input{background:#fff;border-color:rgba(15,23,42,.1)}
+.hero-input:focus-within{border-color:rgba(124,92,255,.7);box-shadow:0 0 0 4px rgba(124,92,255,.14)}
+.hero-input input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:13.5px;padding:8px 0}
+.hero-input input::placeholder{color:var(--dim)}
+.send-fab{
+  width:40px;height:40px;flex:0 0 40px;border-radius:12px;
+  background:var(--grad);display:grid;place-items:center;
+  box-shadow:0 8px 18px -8px rgba(124,92,255,.9);
+  transition:transform .15s ease;
+}
+.send-fab:active{transform:scale(.9)}
+
+.chips{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;font-size:11.5px;font-weight:600;color:var(--muted);
+  padding:7px 12px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);
+  transition:transform .15s,color .2s,border-color .2s;
+}
+[data-theme="light"] .chip{background:rgba(255,255,255,.8)}
+.chip:active{transform:scale(.95)}
+.chip.sel{color:#fff;background:rgba(124,92,255,.28);border-color:rgba(124,92,255,.55)}
+[data-theme="light"] .chip.sel{color:#4c1d95}
+
+/* ---------- tool cards ---------- */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool-card{
+  position:relative;overflow:hidden;
+  border-radius:18px;padding:14px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  text-align:left;
+  transition:transform .16s ease,border-color .2s;
+  animation:pop .35s ease both;
+}
+.tool-card:active{transform:scale(.97)}
+.tool-card .ic{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;margin-bottom:11px;
+}
+.tool-card h3{font-size:13.5px;margin:0 0 3px;font-weight:800}
+.tool-card p{font-size:11px;color:var(--muted);margin:0;line-height:1.4}
+.ic.violet{background:rgba(124,92,255,.16);color:#b7a6ff}
+.ic.cyan{background:rgba(34,211,238,.14);color:#67e8f9}
+.ic.pink{background:rgba(244,114,182,.14);color:#f9a8d4}
+.ic.green{background:rgba(52,211,153,.14);color:#6ee7b7}
+
+/* ---------- recent ---------- */
+.recent{display:flex;flex-direction:column;gap:8px}
+.recent-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px;border-radius:16px;
+  background:var(--surface);border:1px solid var(--line);
+  transition:transform .15s,border-color .2s;
+}
+.recent-item:active{transform:scale(.985)}
+.recent-item .av{
+  width:36px;height:36px;border-radius:11px;flex:0 0 36px;
+  display:grid;place-items:center;
+  background:var(--grad-soft);color:var(--primary-2);
+  border:1px solid rgba(124,92,255,.2);
+}
+.recent-item .meta{flex:1;min-width:0}
+.recent-item .t{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-item .s{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-item .go{color:var(--dim);flex:0 0 auto}
+
+.empty{
+  text-align:center;padding:26px 18px;border-radius:18px;
+  border:1px dashed var(--line-strong);background:rgba(255,255,255,.02);
+}
+.empty p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.empty .big{font-size:26px;margin-bottom:8px}
+
+/* ---------- credits / pro ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px}
+.credits-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.credits-top .lbl{font-size:12px;font-weight:700;color:var(--muted)}
+.credits-top .val{font-size:12px;font-weight:800}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+[data-theme="light"] .bar{background:rgba(15,23,42,.07)}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--grad);transition:width .5s cubic-bezier(.2,.7,.3,1)}
+.credits-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:11px;color:var(--dim)}
+.upgrade-link{font-size:11.5px;font-weight:800;color:var(--primary-2)}
+
+.pro{
+  margin-top:12px;border-radius:20px;padding:16px;
+  background:
+    radial-gradient(280px 140px at 90% 0%, rgba(251,191,36,.18), transparent 65%),
+    linear-gradient(150deg,#1b1638,#12112c);
+  border:1px solid rgba(251,191,36,.25);
+  display:flex;align-items:center;gap:12px;
+}
+[data-theme="light"] .pro{background:linear-gradient(150deg,#fff8e6,#fff);}
+.pro .crown{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(251,191,36,.16);color:var(--amber);flex:0 0 42px}
+.pro h3{margin:0;font-size:13.5px;font-weight:800}
+.pro p{margin:2px 0 0;font-size:11px;color:var(--muted)}
+.pro button{
+  margin-left:auto;flex:0 0 auto;
+  font-size:11.5px;font-weight:800;padding:9px 13px;border-radius:12px;
+  background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#2a1a00;
+}
+
+/* ---------- chat ---------- */
+.chat-wrap{display:flex;flex-direction:column;min-height:100%}
+.chat-sub{
+  display:flex;align-items:center;gap:8px;
+  padding:2px 0 10px;position:sticky;top:0;z-index:4;
+  background:linear-gradient(180deg,var(--bg) 60%,transparent);
+}
+.chat-sub .title{flex:1;min-width:0}
+.chat-sub .title b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-sub .title span{font-size:10.5px;color:var(--dim)}
+.mode-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px;background:var(--amber)}
+.mode-dot.live{background:var(--green)}
+
+.messages{display:flex;flex-direction:column;gap:14px;padding:4px 0 18px}
+.msg{display:flex;gap:9px;animation:fadeUp .3s ease both}
+.msg .avatar{
+  width:30px;height:30px;border-radius:10px;flex:0 0 30px;
+  display:grid;place-items:center;margin-top:2px;
+  background:var(--grad);color:#fff;
+  box-shadow:0 6px 14px -8px rgba(124,92,255,.8);
+}
+.msg .bubble{
+  max-width:84%;font-size:13.5px;line-height:1.62;
+  padding:11px 14px;border-radius:16px;
+  background:var(--surface);border:1px solid var(--line);
+  border-top-left-radius:6px;
+  overflow-wrap:anywhere;
+}
+.msg .bubble h2,.msg .bubble h3,.msg .bubble h4{margin:10px 0 6px;font-size:14px}
+.msg .bubble h2:first-child,.msg .bubble h3:first-child,.msg .bubble h4:first-child{margin-top:0}
+.msg .bubble p{margin:0 0 8px}
+.msg .bubble p:last-child{margin-bottom:0}
+.msg .bubble ul{margin:6px 0;padding-left:18px}
+.msg .bubble li{margin:3px 0}
+.msg .bubble strong{font-weight:800}
+.msg .bubble code.inline{
+  font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px;
+  background:rgba(124,92,255,.14);padding:1px 5px;border-radius:5px;
+}
+.msg .bubble pre{
+  margin:8px 0;padding:10px 12px;border-radius:10px;overflow-x:auto;
+  background:rgba(0,0,0,.35);border:1px solid var(--line);
+}
+[data-theme="light"] .msg .bubble pre{background:#0d1226}
+.msg .bubble pre code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:11.5px;line-height:1.6;color:#dbe3ff}
+.msg.user{flex-direction:row-reverse}
+.msg.user .avatar{
+  background:var(--surface-3);color:var(--muted);box-shadow:none;border:1px solid var(--line);
+}
+.msg.user .bubble{
+  background:linear-gradient(135deg,#6d4dfa,#8b5cf6);
+  border-color:transparent;color:#fff;
+  border-top-left-radius:16px;border-top-right-radius:6px;
+  box-shadow:0 12px 26px -16px rgba(124,92,255,.9);
+}
+.msg .actions{display:flex;gap:4px;margin-top:6px;margin-left:2px}
+.msg .actions button{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  color:var(--dim);background:transparent;transition:background .15s,color .15s;
+}
+.msg .actions button:active{background:rgba(255,255,255,.08);color:var(--text)}
+.msg .demo-tag{
+  display:inline-flex;align-items:center;gap:4px;margin-top:7px;
+  font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--amber);opacity:.85;
+}
+.msg.error .bubble{border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.08);color:#ffd3da}
+.msg.error .avatar{background:rgba(251,113,133,.18);color:var(--danger);box-shadow:none}
+
+.typing .bubble{display:flex;gap:5px;align-items:center;padding:14px 16px}
+.typing i{
+  width:6px;height:6px;border-radius:50%;background:var(--muted);
+  animation:blink 1.2s infinite ease-in-out;
+}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+.composer-wrap{position:sticky;bottom:0;z-index:4;padding:10px 0 4px;background:linear-gradient(180deg,transparent,var(--bg) 30%)}
+.composer{
+  display:flex;align-items:flex-end;gap:8px;
+  background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:20px;padding:7px 7px 7px 14px;
+  box-shadow:0 14px 30px -20px rgba(0,0,0,.7);
+  transition:border-color .2s;
+}
+.composer:focus-within{border-color:rgba(124,92,255,.6)}
+.composer textarea{
+  flex:1;background:none;border:0;outline:none;resize:none;
+  font-size:13.5px;line-height:1.45;max-height:110px;padding:7px 0;
+}
+.composer textarea::placeholder{color:var(--dim)}
+
+.chat-empty{text-align:center;padding:26px 8px 8px}
+.chat-empty .orb{
+  width:64px;height:64px;margin:0 auto 14px;border-radius:20px;
+  background:var(--grad);display:grid;place-items:center;
+  box-shadow:0 20px 40px -18px rgba(124,92,255,.9);
+  animation:float 4s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.chat-empty h2{font-size:19px;margin:0 0 6px;font-weight:800;letter-spacing:-.3px}
+.chat-empty p{font-size:12.5px;color:var(--muted);margin:0 auto 18px;max-width:270px;line-height:1.55}
+.suggest{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.suggest button{
+  padding:11px 12px;border-radius:14px;font-size:11.5px;line-height:1.4;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);
+  transition:transform .15s,border-color .2s;
+}
+.suggest button:active{transform:scale(.97)}
+.suggest button b{display:block;color:var(--text);font-size:12px;margin-bottom:2px;font-weight:700}
+
+/* ---------- tools ---------- */
+.seg{
+  display:flex;gap:4px;padding:4px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);
+  margin:6px 0 16px;
+}
+.seg button{
+  flex:1;padding:9px 4px;border-radius:11px;font-size:11.5px;font-weight:700;
+  color:var(--muted);transition:background .2s,color .2s;
+}
+.seg button.on{background:var(--surface-3);color:var(--text);box-shadow:0 4px 12px -8px rgba(0,0,0,.6)}
+[data-theme="light"] .seg button.on{background:#fff;box-shadow:0 4px 14px -10px rgba(31,41,90,.4)}
+
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 2px 6px}
+.field input,.field textarea,.field select{
+  width:100%;padding:12px 13px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);
+  font-size:13.5px;outline:none;transition:border-color .2s,box-shadow .2s;
+  appearance:none;
+}
+.field select{
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+  padding-right:34px;
+}
+.field textarea{min-height:96px;resize:vertical;line-height:1.5}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:rgba(124,92,255,.6);box-shadow:0 0 0 3px rgba(124,92,255,.13)}
+.field .row{display:flex;gap:8px}
+.field .row>*{flex:1}
+
+.cta{
+  width:100%;padding:14px;border-radius:15px;
+  background:var(--grad);color:#fff;font-weight:800;font-size:13.5px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 14px 30px -16px rgba(124,92,255,.9);
+  transition:transform .15s,opacity .2s;
+}
+.cta:active{transform:scale(.985)}
+.cta:disabled{opacity:.55;transform:none}
+.cta .spin{
+  width:15px;height:15px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.4);border-top-color:#fff;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.result{
+  margin-top:16px;border-radius:18px;overflow:hidden;
+  background:var(--surface);border:1px solid var(--line);
+  animation:fadeUp .35s ease both;
+}
+.result-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 14px;border-bottom:1px solid var(--line);
+  font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+}
+.result-head button{
+  display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+  color:var(--primary-2);letter-spacing:0;text-transform:none;
+}
+.result-body{padding:14px;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.result-body h2,.result-body h3{margin:8px 0 6px;font-size:14px}
+.hint{font-size:11px;color:var(--dim);margin:10px 2px 0;line-height:1.5}
+
+/* ---------- profile / history ---------- */
+.profile-head{display:flex;align-items:center;gap:13px;margin:8px 0 18px}
+.profile-head .av{
+  width:56px;height:56px;border-radius:18px;display:grid;place-items:center;
+  background:var(--grad);color:#fff;font-size:20px;font-weight:800;
+  box-shadow:0 14px 30px -16px rgba(124,92,255,.9);
+}
+.profile-head h1{font-size:18px;margin:0;font-weight:800}
+.profile-head p{font-size:12px;color:var(--muted);margin:3px 0 0}
+.list-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.row-item{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row-item:last-child{border-bottom:0}
+.row-item:active{background:rgba(255,255,255,.03)}
+.row-item .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:0 0 32px}
+.row-item .txt{flex:1;min-width:0}
+.row-item .txt b{display:block;font-size:13px;font-weight:700}
+.row-item .txt span{display:block;font-size:11px;color:var(--dim);margin-top:1px}
+.row-item .val{font-size:11.5px;color:var(--muted);font-weight:700;flex:0 0 auto}
+.badge{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:999px}
+.badge.ok{background:rgba(52,211,153,.14);color:var(--green)}
+.badge.warn{background:rgba(251,191,36,.14);color:var(--amber)}
+.badge.off{background:rgba(251,113,133,.14);color:var(--danger)}
+.notes{font-size:11.5px;color:var(--muted);line-height:1.6;padding:2px 4px}
+.notes li{margin:5px 0}
+
+.hist-item{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line)}
+.hist-item:last-child{border-bottom:0}
+.hist-item .txt{flex:1;min-width:0}
+.hist-item b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-item span{font-size:11px;color:var(--dim)}
+.hist-item .del{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--dim)}
+.hist-item .del:active{background:rgba(251,113,133,.12);color:var(--danger)}
+
+/* ---------- tab bar ---------- */
+.tabbar{
+  display:flex;align-items:center;justify-content:space-around;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(10,14,33,.86);
+  border-top:1px solid var(--line);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  position:relative;z-index:6;
+}
+[data-theme="light"] .tabbar{background:rgba(255,255,255,.9)}
+.tab{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:5px 14px;border-radius:12px;color:var(--dim);
+  font-size:9.5px;font-weight:700;letter-spacing:.02em;
+  transition:color .2s,background .2s;
+}
+.tab.on{color:var(--primary-2)}
+.tab.on .ic-wrap{background:rgba(124,92,255,.14)}
+.tab .ic-wrap{width:38px;height:26px;border-radius:9px;display:grid;place-items:center;transition:background .2s}
+
+/* ---------- sheet / toast ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:40;
+  background:rgba(4,7,18,.62);backdrop-filter:blur(4px);
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:fadeIn .2s ease both;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.sheet{
+  width:100%;max-width:480px;
+  background:var(--bg-2);
+  border-radius:26px 26px 0 0;
+  border-top:1px solid var(--line-strong);
+  padding:10px 18px calc(22px + env(safe-area-inset-bottom));
+  animation:slideUp .28s cubic-bezier(.2,.8,.3,1) both;
+  max-height:88dvh;overflow-y:auto;
+}
+@keyframes slideUp{from{transform:translateY(60px);opacity:.6}to{transform:none;opacity:1}}
+.sheet .handle{width:38px;height:4px;border-radius:99px;background:var(--line-strong);margin:4px auto 16px}
+.sheet h2{font-size:18px;margin:0 0 4px;font-weight:800}
+.sheet .sub{font-size:12px;color:var(--muted);margin:0 0 16px;line-height:1.5}
+.plan{
+  display:flex;align-items:center;gap:12px;
+  padding:14px;border-radius:16px;margin-bottom:9px;
+  background:var(--surface);border:1px solid var(--line);
+}
+.plan.hot{border-color:rgba(251,191,36,.4);background:linear-gradient(140deg,rgba(251,191,36,.10),var(--surface))}
+.plan .txt{flex:1}
+.plan b{font-size:13.5px}
+.plan span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.plan .price{font-size:13px;font-weight:800;color:var(--primary-2)}
+.plan button{font-size:11.5px;font-weight:800;padding:8px 12px;border-radius:10px;background:var(--surface-3)}
+.plan.hot button{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#2a1a00}
+.ad-row{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;border:1px dashed var(--line-strong);margin-top:4px;opacity:.65}
+.ad-row .txt{flex:1;font-size:11.5px;color:var(--muted);line-height:1.45}
+.ad-row button{padding:8px 12px;border-radius:10px;background:var(--surface-3);font-size:11px;font-weight:800;color:var(--dim)}
+.sheet-close{position:absolute;right:14px;top:12px}
+
+#toast{
+  position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));
+  transform:translate(-50%,20px);z-index:60;
+  background:#1b2244;color:#fff;border:1px solid rgba(255,255,255,.12);
+  font-size:12px;font-weight:600;padding:10px 16px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:all .25s ease;
+  box-shadow:0 14px 30px -14px rgba(0,0,0,.8);
+  max-width:86vw;text-align:center;
+}
+[data-theme="light"] #toast{background:#1b2244;color:#fff}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================
+   SnapGenius AI — interactive product demo (single file)
+   Demo AI replies are generated locally unless a local
+   backend is connected (see Profile → Backend).
+   ========================================================= */
+const STORE = 'snapgenius_demo_v2';
+const DEMO_TOKEN = 'demo-token';
+const $ = (s, el = document) => el.querySelector(s);
+
+const ICONS = {
+  home:'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z',
+  chat:'M21 11.6a8.4 8.4 0 0 1-8.4 8.4H8.2L3 22.5l1.3-4.6A8.4 8.4 0 1 1 21 11.6z',
+  spark:'M12 3.2l1.7 4.6 4.6 1.7-4.6 1.7L12 15.8l-1.7-4.6L5.7 9.5l4.6-1.7zM18.6 15l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z',
+  pen:'M12 20h9M16.6 3.4a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  globe:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.2 9h17.6M3.2 15h17.6M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z',
+  tag:'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+  user:'M20 21v-1.5a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5V21M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  copy:'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  refresh:'M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6',
+  plus:'M12 5v14M5 12h14',
+  trash:'M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6',
+  close:'M18 6 6 18M6 6l12 12',
+  crown:'M3 8l4.5 3L12 5l4.5 6L21 8l-1.8 11H4.8z',
+  bolt:'M13 2 4.5 13.5H11l-1 8.5L19.5 10H13z',
+  check:'M20 6 9 17l-5-5',
+  send:'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  arrow:'M9 18l6-6-6-6',
+  left:'M15 18l-6-6 6-6',
+  sun:'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon:'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  shield:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5',
+  image:'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
+  reset:'M3 12a9 9 0 1 0 3-6.7M3 3v6h6',
+  clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'
+};
+function icon(name, size = 18, stroke = 1.8){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.spark}"/></svg>`;
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (raw) return { ...defaults(), ...JSON.parse(raw) };
+  } catch (_) {}
+  return defaults();
+}
+function defaultBase(){
+  // `?api=https://...` lets anyone point the demo at a live SnapGenius backend.
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q) return q.trim().replace(/\/+$/, '');
+    const host = location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '[::1]') {
+      return 'http://127.0.0.1:8080';
+    }
+  } catch (_) {}
+  // Public deployments run fully in-browser with sample replies by default.
+  return '';
+}
+
+function defaults(){
+  return {
+    theme: 'dark',
+    tab: 'home',
+    credits: { used: 0, limit: 20, plan: 'free' },
+    chats: [],
+    activeId: null,
+    typing: false,
+    draft: '',
+    tool: 'writer',
+    writer: { type: 'email', topic: '', tone: 'professional', language: 'English', length: 'medium' },
+    translate: { text: '', target: 'Hindi', result: '', loading: false },
+    caption: { platform: 'instagram', topic: '', tone: 'casual', result: '', loading: false },
+    writerResult: '',
+    writerLoading: false,
+    backend: { base: defaultBase(), status: 'checking' }
+  };
+}
+let state = loadState();
+// A public HTTPS page cannot fetch a plain-HTTP backend; drop such a saved URL.
+if (location.protocol === 'https:' && /^http:\/\//.test(state.backend.base) &&
+    !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(state.backend.base)) {
+  state.backend.base = defaultBase();
+}
+let saveTimer = null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {}
+  }, 120);
+}
+
+/* ---------- helpers ---------- */
+const remaining = () => Math.max(0, (state.credits.limit || 20) - (state.credits.used || 0));
+const activeChat = () => state.chats.find((c) => c.id === state.activeId) || null;
+
+function relTime(ts){
+  const diff = Date.now() - (ts || Date.now());
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + 'h ago';
+  const d = Math.floor(h / 24);
+  return d + 'd ago';
+}
+
+function md(src){
+  let s = esc(src);
+  const blocks = [];
+  s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => {
+    blocks.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+    return '\u0000B' + (blocks.length - 1) + '\u0000';
+  });
+  s = s.replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>');
+  s = s.replace(/^### (.*)$/gm, '<h4>$1</h4>');
+  s = s.replace(/^## (.*)$/gm, '<h3>$1</h3>');
+  s = s.replace(/^# (.*)$/gm, '<h2>$1</h2>');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/(?:^|\n)((?:[-*] .*(?:\n|$))+)/g, (m, block) => {
+    const items = block.trim().split('\n').map((l) => '<li>' + l.replace(/^[-*]\s+/, '') + '</li>').join('');
+    return '\n<ul>' + items + '</ul>\n';
+  });
+  s = s.replace(/\n/g, '<br>');
+  s = s.replace(/<\/(h2|h3|h4|ul|li|pre)><br>/g, '</$1>');
+  s = s.replace(/<br><(h2|h3|h4|ul|pre)/g, '<$1');
+  s = s.replace(/\u0000B(\d+)\u0000/g, (m, i) => blocks[Number(i)]);
+  return s;
+}
+
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+async function copyText(text){
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied to clipboard');
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Copied to clipboard'); }
+    catch (e) { toast('Copy failed — select the text manually'); }
+    ta.remove();
+  }
+}
+
+/* =========================================================
+   Local demo AI
+   ========================================================= */
+const DEMO_NOTE = 'Demo reply — sample output generated in the app. Connect a Gemini key on the backend for real AI.';
+
+function localReply(input){
+  const t = input.toLowerCase();
+  const say = (s) => s;
+
+  if (/^(hi|hello|hey|namaste|hola|salam)\b/.test(t)) {
+    return say(`**Hey! Welcome to SnapGenius AI.** ✦
+
+I can help you with:
+- **Writing** — emails, blogs, captions, bios
+- **Translating** — 100+ languages
+- **Brainstorming** — ideas, plans, names
+- **Explaining** — concepts, code, documents
+
+What would you like to create today?`);
+  }
+
+  if (/\b(email|mail|reply to|follow up)\b/.test(t)) {
+    return say(`Here's a draft email you can adapt:
+
+**Subject:** Quick follow-up on our conversation
+
+Hi [Name],
+
+Thanks for taking the time to talk earlier. I've been thinking about what we discussed and I'd love to move things forward.
+
+I've outlined the next steps below:
+- Share the updated brief by Friday
+- Confirm scope and timeline
+- Schedule a short call next week
+
+Let me know if that works for you and I'll send a calendar invite.
+
+Best regards,
+[Your name]
+
+*Tip: replace the bracketed parts and tell me the tone you want — formal, friendly or persuasive.*`);
+  }
+
+  if (/\b(code|flutter|api|bug|error|dart|javascript|node)\b/.test(t)) {
+    return say(`Here's a practical way to approach it:
+
+**1. Reproduce it reliably**
+Isolate the smallest input that triggers the issue. Note the exact error and stack trace.
+
+**2. Check the boundary**
+Most bugs sit where two layers meet — request/response shape, null values, async timing.
+
+**3. Add a guard**
+\`\`\`dart
+final data = json['data'];
+if (data is! Map<String, dynamic>) {
+  throw const FormatException('Unexpected payload shape');
+}
+\`\`\`
+
+**4. Verify**
+Write one test that fails before the fix and passes after. That's your proof it's actually solved.
+
+Share the error text or the snippet and I'll pinpoint it for you.`);
+  }
+
+  if (/\b(plan|project|roadmap|launch|startup|business)\b/.test(t)) {
+    return say(`Here's a 4-week plan you can start today:
+
+**Week 1 — Validate**
+- Talk to 10 potential users
+- Write the one-sentence promise of your product
+- Define what "done" looks like
+
+**Week 2 — Build the core**
+- Ship the single most valuable flow only
+- Skip polish; make it work end to end
+
+**Week 3 — Test with real people**
+- 5 guided sessions, watch where they hesitate
+- Fix the top 3 friction points
+
+**Week 4 — Launch small**
+- Soft launch to a focused community
+- Track one metric that matters, ignore vanity numbers
+
+Want me to turn this into a task list with owners and dates?`);
+  }
+
+  if (/\b(caption|instagram|hashtag|tiktok|youtube)\b/.test(t)) {
+    return say(`Here are 3 caption options:
+
+**1. Bold & direct**
+> Built different. Shipped faster. 🚀
+
+**2. Story-driven**
+> Six months ago this was a note on my phone. Today it's live. Small steps, every single day. ✨
+
+**3. Question hook**
+> What would you build if you knew it would work? 👀
+
+**Hashtags:**
+#contentcreator #buildinpublic #aistudio #creatoreconomy #dailyinspo
+
+Tell me the platform and tone and I'll tailor these exactly.`);
+  }
+
+  if (/\b(translate|translation|hindi|spanish|french|german|japanese)\b/.test(t)) {
+    return say(`I can translate between 100+ languages while keeping tone and formatting intact.
+
+For example, **"Good morning, how are you?"**
+- Hindi — सुप्रभात, आप कैसे हैं?
+- Spanish — Buenos días, ¿cómo estás?
+- French — Bonjour, comment allez-vous ?
+- Japanese — おはようございます、お元気ですか？
+
+Open the **Translator** tool to paste longer text and copy the result.`);
+  }
+
+  if (/\b(explain|what is|how does|meaning)\b/.test(t)) {
+    return say(`**Short answer:** it depends on the context, so let me give you the useful version.
+
+**The core idea**
+Break the topic into three parts: what it is, why it matters, and how it's used in practice.
+
+**Why it matters**
+Understanding the "why" makes the details stick far better than memorising definitions.
+
+**In practice**
+1. Start with one concrete example
+2. Name the moving parts
+3. Change one variable and observe the effect
+
+Ask me a follow-up with your specific context and I'll go deeper.`);
+  }
+
+  return say(`Here's how I'd tackle that:
+
+**The goal**
+Turn your request into something concrete and actionable.
+
+**A good first step**
+- Clarify the outcome you want (one sentence)
+- List what you already have
+- Identify the single biggest unknown
+
+**Then**
+Work on that unknown first — it's where the real risk lives.
+
+Give me a bit more detail (audience, tone, length) and I'll produce a tailored result.`);
+}
+
+/* ---------- backend ---------- */
+async function checkBackend(){
+  if (!state.backend.base) {
+    state.backend.status = 'demo';
+    state.backend.info = null;
+    save();
+    if (state.tab === 'profile' || state.tab === 'home') render();
+    return;
+  }
+  state.backend.status = 'checking';
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch(state.backend.base + '/api/health', { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('bad status');
+    const data = await res.json();
+    state.backend.status = 'live';
+    state.backend.info = data;
+    try {
+      const u = await fetch(state.backend.base + '/api/usage', {
+        headers: { Authorization: 'Bearer ' + DEMO_TOKEN }
+      }).then((r) => r.json());
+      if (u && u.usage) state.credits = u.usage;
+    } catch (_) {}
+  } catch (_) {
+    state.backend.status = 'offline';
+  }
+  save();
+  if (state.tab === 'profile' || state.tab === 'home') render();
+}
+
+async function api(path, body){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 40000);
+  try {
+    const res = await fetch(state.backend.base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DEMO_TOKEN },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || 'Request failed (' + res.status + ')');
+      err.code = data?.error?.code;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function aiChat(prompt, history){
+  if (state.backend.status === 'live') {
+    const data = await api('/api/chat', { message: prompt, history });
+    if (data.usage) state.credits = data.usage;
+    return { text: data.reply, demo: data.demo !== false };
+  }
+  await new Promise((r) => setTimeout(r, 700 + Math.random() * 700));
+  state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
+  return { text: localReply(prompt), demo: true };
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+function render(){
+  document.documentElement.dataset.theme = state.theme;
+  const app = $('#app');
+  app.innerHTML = topbar() + '<main id="main">' + screen() + '</main>' + tabbar();
+  const main = $('#main');
+  if (state.scrollBottom) {
+    main.scrollTop = main.scrollHeight;
+    state.scrollBottom = false;
+  }
+  save();
+}
+
+function topbar(){
+  const left = remaining();
+  const cls = left === 0 ? 'out' : left <= 4 ? 'low' : '';
+  return `<header class="topbar">
+    <div class="brand">
+      <div class="logo">${icon('spark', 19, 2)}</div>
+      <div>
+        <div class="brand-name">SnapGenius <span>AI</span></div>
+        <div class="brand-sub">AI Studio</div>
+      </div>
+    </div>
+    <button class="credit-pill" data-action="upgrade" aria-label="Daily credits">
+      <span class="dot ${cls}"></span>${left}<span style="opacity:.5">/${state.credits.limit || 20}</span>
+    </button>
+    <button class="icon-btn" data-action="theme" aria-label="Toggle theme">
+      ${icon(state.theme === 'dark' ? 'sun' : 'moon', 17)}
+    </button>
+  </header>`;
+}
+
+function tabbar(){
+  const tabs = [
+    ['home', 'home', 'Home'],
+    ['chat', 'chat', 'Chat'],
+    ['tools', 'spark', 'Tools'],
+    ['profile', 'user', 'Profile']
+  ];
+  return `<nav class="tabbar">${tabs.map(([id, ic, label]) => `
+    <button class="tab ${state.tab === id ? 'on' : ''}" data-tab="${id}">
+      <span class="ic-wrap">${icon(ic, 19)}</span>${label}
+    </button>`).join('')}</nav>`;
+}
+
+function screen(){
+  if (state.tab === 'chat') return chatScreen();
+  if (state.tab === 'tools') return toolsScreen();
+  if (state.tab === 'profile') return profileScreen();
+  if (state.tab === 'history') return historyScreen();
+  return homeScreen();
+}
+
+/* ---------- home ---------- */
+function homeScreen(){
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const recent = [...state.chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
+  const pct = Math.min(100, Math.round(((state.credits.used || 0) / (state.credits.limit || 20)) * 100));
+
+  return `<div class="screen">
+    <div class="greet">
+      <div class="hello">${hello}, Creator 👋</div>
+      <h1>What will you<br/>create today?</h1>
+    </div>
+
+    <section class="hero">
+      <span class="hero-badge">${icon('spark', 11, 2.4)} SnapGenius AI</span>
+      <h2>Think it. <span class="grad-text">Snap it.</span></h2>
+      <p>Chat, write, translate and caption — one studio, every idea.</p>
+      <div class="hero-input">
+        <input id="quick" placeholder="Ask anything…" autocomplete="off" />
+        <button class="send-fab" data-action="quick-send" aria-label="Send">${icon('send', 17, 2)}</button>
+      </div>
+      <div class="chips">
+        <button class="chip" data-prompt="Write a cold email to a potential client">Cold email</button>
+        <button class="chip" data-prompt="Explain clean architecture simply">Explain concept</button>
+        <button class="chip" data-prompt="Instagram captions for a coffee shop launch">Captions</button>
+        <button class="chip" data-prompt="Plan a 4-week product launch">Launch plan</button>
+      </div>
+    </section>
+
+    <div class="section-head"><h2>Tools</h2></div>
+    <div class="grid">
+      <button class="tool-card" data-action="go-tool" data-tool="chat">
+        <div class="ic violet">${icon('chat', 18)}</div>
+        <h3>AI Chat</h3><p>Ask, brainstorm, debug</p>
+      </button>
+      <button class="tool-card" data-action="go-tool" data-tool="writer">
+        <div class="ic cyan">${icon('pen', 18)}</div>
+        <h3>AI Writer</h3><p>Emails, blogs, bios</p>
+      </button>
+      <button class="tool-card" data-action="go-tool" data-tool="translate">
+        <div class="ic pink">${icon('globe', 18)}</div>
+        <h3>Translator</h3><p>100+ languages</p>
+      </button>
+      <button class="tool-card" data-action="go-tool" data-tool="caption">
+        <div class="ic green">${icon('tag', 18)}</div>
+        <h3>Captions</h3><p>Social + hashtags</p>
+      </button>
+    </div>
+
+    <div class="section-head">
+      <h2>Recent</h2>
+      <button class="link" data-action="history">See all</button>
+    </div>
+    ${recent.length ? `<div class="recent">${recent.map((c) => `
+      <button class="recent-item" data-action="open-chat" data-id="${c.id}">
+        <span class="av">${icon('chat', 16)}</span>
+        <span class="meta">
+          <span class="t">${esc(c.title || 'New chat')}</span>
+          <span class="s">${esc(lastLine(c))}</span>
+        </span>
+        <span class="go">${icon('arrow', 16)}</span>
+      </button>`).join('')}</div>`
+      : `<div class="empty"><div class="big">✦</div><p>No conversations yet.<br/>Ask something above to start.</p></div>`}
+
+    <div class="section-head"><h2>Daily credits</h2><button class="link" data-action="upgrade">Manage</button></div>
+    <div class="card">
+      <div class="credits-top">
+        <span class="lbl">${state.credits.plan === 'pro' ? 'Pro plan' : 'Free plan'}</span>
+        <span class="val">${remaining()} of ${state.credits.limit || 20} left</span>
+      </div>
+      <div class="bar"><i style="width:${100 - pct}%"></i></div>
+      <div class="credits-foot">
+        <span>Resets daily at midnight UTC</span>
+        <button class="upgrade-link" data-action="upgrade">Get more →</button>
+      </div>
+    </div>
+
+    <div class="pro">
+      <div class="crown">${icon('crown', 20)}</div>
+      <div>
+        <h3>Upgrade to Pro</h3>
+        <p>500 credits/day · priority speed</p>
+      </div>
+      <button data-action="upgrade">Go Pro</button>
+    </div>
+  </div>`;
+}
+
+function lastLine(chat){
+  const last = [...(chat.messages || [])].reverse().find((m) => m.role !== 'error');
+  return last ? String(last.text).replace(/\s+/g, ' ').slice(0, 70) : 'Empty conversation';
+}
+
+/* ---------- chat ---------- */
+function chatScreen(){
+  const chat = activeChat();
+  const messages = chat ? (chat.messages || []) : [];
+  const empty = !chat || messages.length === 0;
+  const mode = state.backend.status === 'live'
+    ? `<span class="mode-dot live"></span>Live backend connected`
+    : `<span class="mode-dot"></span>Demo mode · in-browser replies`;
+
+  return `<div class="screen" style="padding-bottom:0">
+    <div class="chat-wrap">
+      <div class="chat-sub">
+        <button class="icon-btn ghost" data-action="home" aria-label="Back">${icon('left', 19)}</button>
+        <div class="title"><b>${esc(chat?.title || 'New chat')}</b><span>${mode}</span></div>
+        <button class="icon-btn ghost" data-action="history" aria-label="History">${icon('clock', 18)}</button>
+        <button class="icon-btn" data-action="new-chat" aria-label="New chat">${icon('plus', 18)}</button>
+      </div>
+
+      <div class="messages">
+        ${empty ? chatEmptyBlock() : messages.map((m, i) => messageHtml(m, i, messages.length)).join('')}
+        ${state.typing ? `<div class="msg typing"><div class="avatar">${icon('spark', 15, 2.2)}</div><div class="bubble"><i></i><i></i><i></i></div></div>` : ''}
+      </div>
+
+      <div class="composer-wrap">
+        <div class="composer">
+          <textarea id="chat-input" rows="1" placeholder="Message SnapGenius…">${esc(state.draft || '')}</textarea>
+          <button class="send-fab" data-action="send" aria-label="Send">${icon('send', 17, 2)}</button>
+        </div>
+        <div class="hint">AI can make mistakes. Verify important information.</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function chatEmptyBlock(){
+  return `<div class="chat-empty">
+    <div class="orb">${icon('spark', 28, 2)}</div>
+    <h2>Start a conversation</h2>
+    <p>Ask anything. I can explain, write, plan, translate or debug.</p>
+    <div class="suggest">
+      <button data-prompt="Write a professional follow-up email"><b>Draft an email</b>Follow-up after a meeting</button>
+      <button data-prompt="Explain clean architecture like I'm a junior dev"><b>Explain a concept</b>Clean architecture</button>
+      <button data-prompt="Plan a 4-week launch for my app"><b>Make a plan</b>4-week app launch</button>
+      <button data-prompt="Write 5 Instagram captions for a coffee shop"><b>Social copy</b>Instagram captions</button>
+    </div>
+  </div>`;
+}
+
+function messageHtml(m, i, total){
+  if (m.role === 'user') {
+    return `<div class="msg user">
+      <div class="avatar">${icon('user', 14)}</div>
+      <div class="bubble">${md(m.text)}</div>
+    </div>`;
+  }
+  if (m.role === 'error') {
+    return `<div class="msg error">
+      <div class="avatar">${icon('bolt', 14)}</div>
+      <div class="bubble">${esc(m.text)}
+        <div class="actions"><button data-action="retry" title="Retry">${icon('refresh', 15)}</button></div>
+      </div>
+    </div>`;
+  }
+  const isLast = i === total - 1;
+  return `<div class="msg">
+    <div class="avatar">${icon('spark', 15, 2.2)}</div>
+    <div>
+      <div class="bubble">${md(m.text)}</div>
+      <div class="actions">
+        <button data-action="copy" data-text="${encodeURIComponent(m.text)}" title="Copy">${icon('copy', 15)}</button>
+        ${isLast ? `<button data-action="regen" title="Regenerate">${icon('refresh', 15)}</button>` : ''}
+      </div>
+      ${m.demo ? `<div class="demo-tag">${icon('bolt', 10, 2.4)} Demo output</div>` : ''}
+    </div>
+  </div>`;
+}
+
+/* ---------- tools ---------- */
+const WRITER_TYPES = [
+  ['email', 'Email'], ['blog', 'Blog'], ['social_caption', 'Social'],
+  ['youtube_description', 'YouTube'], ['instagram_bio', 'Bio'], ['professional_message', 'Message']
+];
+const TONES = ['professional', 'friendly', 'casual', 'persuasive', 'witty', 'inspirational'];
+const LANGS = ['English', 'Hindi', 'Hinglish', 'Spanish', 'French', 'German', 'Arabic', 'Japanese', 'Portuguese', 'Chinese'];
+
+function toolsScreen(){
+  const t = state.tool;
+  return `<div class="screen">
+    <div class="greet" style="margin-bottom:10px">
+      <div class="hello">AI Studio</div>
+      <h1 style="font-size:22px">Create something</h1>
+    </div>
+    <div class="seg">
+      <button class="${t === 'writer' ? 'on' : ''}" data-action="tool" data-tool="writer">Writer</button>
+      <button class="${t === 'translate' ? 'on' : ''}" data-action="tool" data-tool="translate">Translate</button>
+      <button class="${t === 'caption' ? 'on' : ''}" data-action="tool" data-tool="caption">Captions</button>
+    </div>
+    ${t === 'writer' ? writerForm() : t === 'translate' ? translateForm() : captionForm()}
+  </div>`;
+}
+
+function writerForm(){
+  const w = state.writer;
+  return `<div class="field">
+    <label>What do you need?</label>
+    <div class="chips">
+      ${WRITER_TYPES.map(([v, l]) => `<button class="chip ${w.type === v ? 'sel' : ''}" data-action="w-type" data-v="${v}">${l}</button>`).join('')}
+    </div>
+  </div>
+  <div class="field">
+    <label>Topic or brief</label>
+    <textarea id="w-topic" placeholder="e.g. Follow-up email after a client meeting, friendly tone">${esc(w.topic)}</textarea>
+  </div>
+  <div class="field">
+    <div class="row">
+      <div>
+        <label>Tone</label>
+        <select id="w-tone">
+          ${TONES.map((v) => `<option value="${v}" ${w.tone === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>Length</label>
+        <select id="w-length">
+          ${['short', 'medium', 'long'].map((v) => `<option value="${v}" ${w.length === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <label>Language</label>
+    <select id="w-lang">
+      ${LANGS.map((v) => `<option value="${v}" ${w.language === v ? 'selected' : ''}>${v}</option>`).join('')}
+    </select>
+  </div>
+  <button class="cta" data-action="gen-writer" ${state.writerLoading ? 'disabled' : ''}>
+    ${state.writerLoading ? '<span class="spin"></span> Writing…' : icon('spark', 17, 2) + ' Generate'}
+  </button>
+  ${state.writerResult ? resultCard(state.writerResult, 'Generated copy') : ''}
+  <p class="hint">1 credit per generation. Demo previews are produced locally until a Gemini key is set on the backend.</p>`;
+}
+
+function translateForm(){
+  const tr = state.translate;
+  return `<div class="field">
+    <label>Text to translate</label>
+    <textarea id="t-text" placeholder="Type or paste text…">${esc(tr.text)}</textarea>
+  </div>
+  <div class="field">
+    <label>Translate to</label>
+    <select id="t-target">
+      ${LANGS.filter((l) => l !== 'Hinglish').map((v) => `<option value="${v}" ${tr.target === v ? 'selected' : ''}>${v}</option>`).join('')}
+    </select>
+  </div>
+  <div class="hint" style="margin:-4px 2px 12px">Source language is auto-detected.</div>
+  <button class="cta" data-action="gen-translate" ${tr.loading ? 'disabled' : ''}>
+    ${tr.loading ? '<span class="spin"></span> Translating…' : icon('globe', 17, 2) + ' Translate'}
+  </button>
+  ${tr.result ? resultCard(tr.result, 'Translation') : ''}
+  <p class="hint">1 credit per translation. Demo uses a small built-in phrasebook.</p>`;
+}
+
+const CAP_PLATFORMS = [['instagram', 'Instagram'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['hashtags', 'Hashtags']];
+
+function captionForm(){
+  const c = state.caption;
+  return `<div class="field">
+    <label>Platform</label>
+    <div class="chips">
+      ${CAP_PLATFORMS.map(([v, l]) => `<button class="chip ${c.platform === v ? 'sel' : ''}" data-action="c-platform" data-v="${v}">${l}</button>`).join('')}
+    </div>
+  </div>
+  <div class="field">
+    <label>What is the post about?</label>
+    <textarea id="c-topic" placeholder="e.g. New coffee shop opening in Bandra">${esc(c.topic)}</textarea>
+  </div>
+  <div class="field">
+    <label>Tone</label>
+    <select id="c-tone">
+      ${TONES.map((v) => `<option value="${v}" ${c.tone === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}
+    </select>
+  </div>
+  <button class="cta" data-action="gen-caption" ${c.loading ? 'disabled' : ''}>
+    ${c.loading ? '<span class="spin"></span> Creating…' : icon('tag', 17, 2) + ' Generate captions'}
+  </button>
+  ${c.result ? resultCard(c.result, 'Captions') : ''}
+  <p class="hint">1 credit per generation.</p>`;
+}
+
+function resultCard(text, label){
+  return `<div class="result">
+    <div class="result-head">${label}
+      <button data-action="copy" data-text="${encodeURIComponent(text)}">${icon('copy', 13)} Copy</button>
+    </div>
+    <div class="result-body">${md(text)}</div>
+  </div>`;
+}
+
+/* ---------- history ---------- */
+function historyScreen(){
+  const chats = [...state.chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return `<div class="screen">
+    <div class="chat-sub">
+      <button class="icon-btn ghost" data-action="home">${icon('left', 19)}</button>
+      <div class="title"><b>Conversations</b><span>${chats.length} saved</span></div>
+      <button class="icon-btn" data-action="new-chat">${icon('plus', 18)}</button>
+    </div>
+    ${chats.length ? `<div class="list-card">${chats.map((c) => `
+      <div class="hist-item">
+        <button class="txt" data-action="open-chat" data-id="${c.id}" style="text-align:left">
+          <b>${esc(c.title || 'New chat')}</b>
+          <span>${relTime(c.updatedAt)} · ${(c.messages || []).length} messages</span>
+        </button>
+        <button class="del" data-action="del-chat" data-id="${c.id}" aria-label="Delete">${icon('trash', 16)}</button>
+      </div>`).join('')}</div>`
+      : `<div class="empty"><div class="big">🕘</div><p>No conversations yet.<br/>Start one from the Chat tab.</p></div>`}
+  </div>`;
+}
+
+/* ---------- profile ---------- */
+function profileScreen(){
+  const b = state.backend;
+  const badge = b.status === 'live' ? '<span class="badge ok">Connected</span>'
+    : b.status === 'checking' ? '<span class="badge warn">Checking…</span>'
+    : b.status === 'offline' ? '<span class="badge off">No connection</span>'
+    : '<span class="badge ok">In-browser demo</span>';
+  return `<div class="screen">
+    <div class="profile-head">
+      <div class="av">S</div>
+      <div>
+        <h1>Demo User</h1>
+        <p>${state.credits.plan === 'pro' ? 'Pro member' : 'Free plan'} · ${remaining()} credits left</p>
+      </div>
+    </div>
+
+    <div class="section-head" style="margin-top:4px"><h2>Backend</h2>${badge}</div>
+    <div class="list-card">
+      <div class="row-item" style="display:block">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+          <span class="ic" style="background:rgba(34,211,238,.14);color:#67e8f9">${icon('link', 16)}</span>
+          <div class="txt"><b>Backend API</b><span>Optional — live Gemini replies via Express</span></div>
+        </div>
+        <div class="field" style="margin:0 0 8px">
+          <input id="b-url" value="${esc(b.base)}" placeholder="https://api.yourdomain.com" />
+        </div>
+        <button class="cta" style="padding:11px" data-action="test-backend">Test connection</button>
+        <div class="hint" style="margin:8px 0 0">This demo works fully in your browser with sample replies. Connect your own SnapGenius backend (or open this page with <b>?api=https://…</b>) for real AI.</div>
+      </div>
+    </div>
+
+    <div class="section-head"><h2>App</h2></div>
+    <div class="list-card">
+      <button class="row-item" data-action="theme">
+        <span class="ic" style="background:rgba(124,92,255,.14);color:#b7a6ff">${icon(state.theme === 'dark' ? 'moon' : 'sun', 16)}</span>
+        <span class="txt"><b>Appearance</b><span>Material 3 · light &amp; dark</span></span>
+        <span class="val">${state.theme === 'dark' ? 'Dark' : 'Light'}</span>
+      </button>
+      <button class="row-item" data-action="upgrade">
+        <span class="ic" style="background:rgba(251,191,36,.14);color:var(--amber)">${icon('crown', 16)}</span>
+        <span class="txt"><b>Upgrade to Pro</b><span>500 credits/day, priority speed</span></span>
+        <span class="val">${icon('arrow', 15)}</span>
+      </button>
+      <button class="row-item" data-action="history">
+        <span class="ic" style="background:rgba(52,211,153,.14);color:#6ee7b7">${icon('clock', 16)}</span>
+        <span class="txt"><b>Conversation history</b><span>${state.chats.length} saved chats</span></span>
+        <span class="val">${icon('arrow', 15)}</span>
+      </button>
+      <button class="row-item" data-action="reset">
+        <span class="ic" style="background:rgba(251,113,133,.12);color:var(--danger)">${icon('reset', 16)}</span>
+        <span class="txt"><b>Reset demo data</b><span>Clears chats, credits and results</span></span>
+      </button>
+    </div>
+
+    <div class="section-head"><h2>Security</h2></div>
+    <div class="card notes">
+      <ul style="margin:0;padding-left:16px">
+        <li>Gemini API key stays on the server only.</li>
+        <li>Firebase ID tokens are verified on every request.</li>
+        <li>Credits and daily limits are enforced server-side.</li>
+        <li>Ads stay off until consent and AdMob config are done.</li>
+      </ul>
+    </div>
+
+    <p class="hint" style="text-align:center;margin-top:18px">SnapGenius AI · v1.0.0 · public browser demo · sample AI replies</p>
+  </div>`;
+}
+
+/* ---------- sheets ---------- */
+function upgradeSheet(){
+  return `<div class="overlay" data-action="close-sheet">
+    <div class="sheet" data-stop="1">
+      <div class="handle"></div>
+      <h2>Unlock more with Pro</h2>
+      <p class="sub">You have ${remaining()} of ${state.credits.limit || 20} credits left today.</p>
+
+      <div class="plan hot">
+        <div class="txt"><b>Pro Monthly</b><span>500 credits/day · priority speed · no ads</span></div>
+        <div style="text-align:right"><div class="price">₹399</div><button data-action="buy">Subscribe</button></div>
+      </div>
+      <div class="plan">
+        <div class="txt"><b>Credit Pack · 100</b><span>One-time top-up, never expires</span></div>
+        <div style="text-align:right"><div class="price">₹99</div><button data-action="buy">Buy</button></div>
+      </div>
+      <div class="plan">
+        <div class="txt"><b>Credit Pack · 500</b><span>Best value for heavy use</span></div>
+        <div style="text-align:right"><div class="price">₹349</div><button data-action="buy">Buy</button></div>
+      </div>
+
+      <div class="ad-row">
+        <div class="txt"><b style="display:block;color:var(--text);font-size:12px;margin-bottom:2px">Watch an ad · +2 credits</b>
+        Disabled until consent + AdMob are configured.</div>
+        <button disabled>Soon</button>
+      </div>
+      <p class="hint">Demo checkout — production uses Google Play Billing. No real payment happens here.</p>
+    </div>
+  </div>`;
+}
+
+function openSheet(html){
+  const el = document.createElement('div');
+  el.id = 'sheet-root';
+  el.innerHTML = html;
+  document.body.appendChild(el);
+}
+function closeSheet(){
+  const el = $('#sheet-root');
+  if (el) el.remove();
+}
+
+/* =========================================================
+   Actions
+   ========================================================= */
+async function sendMessage(text){
+  let chat = activeChat();
+  if (!chat) {
+    chat = { id: uid(), title: text.slice(0, 42), messages: [], updatedAt: Date.now() };
+    state.chats.unshift(chat);
+    state.activeId = chat.id;
+  }
+  if (remaining() <= 0) {
+    openSheet(upgradeSheet());
+    toast('Daily credits finished — upgrade or come back tomorrow');
+    return;
+  }
+
+  chat.messages.push({ id: uid(), role: 'user', text, ts: Date.now() });
+  chat.updatedAt = Date.now();
+  state.draft = '';
+  state.typing = true;
+  state.tab = 'chat';
+  state.scrollBottom = true;
+  save();
+  render();
+
+  const history = chat.messages.slice(0, -1).slice(-10).map((m) => ({ role: m.role, content: m.text }));
+  try {
+    const res = await aiChat(text, history);
+    chat.messages.push({ id: uid(), role: 'assistant', text: res.text, ts: Date.now(), demo: res.demo });
+  } catch (err) {
+    chat.messages.push({ id: uid(), role: 'error', text: err.message || 'Something went wrong. Please retry.', ts: Date.now() });
+  }
+  chat.updatedAt = Date.now();
+  state.typing = false;
+  state.scrollBottom = true;
+  save();
+  render();
+}
+
+async function regenerate(){
+  const chat = activeChat();
+  if (!chat || state.typing) return;
+  const lastUser = [...chat.messages].reverse().find((m) => m.role === 'user');
+  if (!lastUser) return;
+  while (chat.messages.length && chat.messages[chat.messages.length - 1].role !== 'user') chat.messages.pop();
+  state.typing = true;
+  state.scrollBottom = true;
+  save();
+  render();
+
+  const history = chat.messages.slice(0, -1).slice(-10).map((m) => ({ role: m.role, content: m.text }));
+  try {
+    const res = await aiChat(lastUser.text, history);
+    chat.messages.push({ id: uid(), role: 'assistant', text: res.text, ts: Date.now(), demo: res.demo });
+  } catch (err) {
+    chat.messages.push({ id: uid(), role: 'error', text: err.message || 'Something went wrong. Please retry.', ts: Date.now() });
+  }
+  state.typing = false;
+  state.scrollBottom = true;
+  save();
+  render();
+}
+
+function startChat(prompt){
+  const current = activeChat();
+  if (!current || current.messages.length > 0) state.activeId = null;
+  state.tab = 'chat';
+  render();
+  sendMessage(prompt);
+}
+
+/* ---------- local tool generators ---------- */
+function writerLocal({ type, topic, tone, language, length }){
+  const t = topic || 'your idea';
+  const body = {
+    email: `**Subject:** ${t}
+
+Hi [Name],
+
+I hope you're doing well. I'm reaching out about **${t}**.
+
+Here's the short version: I think there's a clear opportunity here, and I'd love to explore it with you. I've kept this brief so it's easy to reply to.
+
+Would you be open to a 15-minute call this week? Happy to work around your schedule.
+
+Best regards,
+[Your name]`,
+    blog: `# ${t}
+
+**Intro**
+${t} is one of those topics that looks simple from the outside and gets interesting once you dig in. Here's a practical take.
+
+## Why it matters
+Most people approach this backwards — they start with tools instead of the outcome. Start with the result you want.
+
+## Three things that actually work
+- Keep the first version small and testable
+- Measure one thing, not ten
+- Improve based on real feedback, not guesses
+
+## Takeaway
+Progress comes from shipping something small, then listening carefully.`,
+    social_caption: `**Option 1**
+${t} — done differently. 🚀
+
+**Option 2**
+Started with an idea. Ended with something real. ✨
+
+**Option 3**
+The best time to start was yesterday. The second best is now. 👀`,
+    youtube_description: `**Title:** ${t} — everything you need to know
+
+**Hook**
+In this video we break down ${t} in a way that's actually useful.
+
+**Summary**
+- What it is and why it matters
+- The mistakes most people make
+- A simple framework you can apply today
+
+**Chapters**
+00:00 Intro
+00:45 The basics
+02:30 Common mistakes
+05:10 A practical framework
+08:00 Final thoughts
+
+Subscribe for more practical breakdowns.`,
+    instagram_bio: `1. ${t} · building in public · DM for collabs
+2. Turning ideas into ${t} ✦ daily
+3. ${t} enthusiast · coffee-powered · always learning`,
+    professional_message: `Hi [Name],
+
+Quick note regarding **${t}**. I've reviewed where we are and believe the next step is straightforward: align on scope, confirm the timeline, and move ahead.
+
+Could you share your thoughts by end of week? I'll adjust the plan accordingly.
+
+Thanks,
+[Your name]`
+  }[type] || `**${t}**\n\nA ${tone} ${type.replace('_', ' ')} in ${language}.`;
+
+  return `(${tone} tone · ${language} · ${length})\n\n${body}`;
+}
+
+const PHRASES = {
+  'good morning': { Hindi: 'सुप्रभात', Spanish: 'Buenos días', French: 'Bonjour', German: 'Guten Morgen', Japanese: 'おはようございます', Arabic: 'صباح الخير', Portuguese: 'Bom dia', Chinese: '早上好' },
+  'thank you': { Hindi: 'धन्यवाद', Spanish: 'Gracias', French: 'Merci', German: 'Danke', Japanese: 'ありがとう', Arabic: 'شكراً', Portuguese: 'Obrigado', Chinese: '谢谢' },
+  'how are you': { Hindi: 'आप कैसे हैं?', Spanish: '¿Cómo estás?', French: 'Comment allez-vous ?', German: 'Wie geht es dir?', Japanese: 'お元気ですか？', Arabic: 'كيف حالك؟', Portuguese: 'Como você está?', Chinese: '你好吗？' },
+  'i love you': { Hindi: 'मैं तुमसे प्यार करता हूँ', Spanish: 'Te amo', French: 'Je t’aime', German: 'Ich liebe dich', Japanese: '愛してる', Arabic: 'أحبك', Portuguese: 'Eu te amo', Chinese: '我爱你' }
+};
+
+function translateLocal({ text, target }){
+  const key = String(text || '').trim().toLowerCase().replace(/[.!?]+$/, '');
+  const hit = PHRASES[key]?.[target];
+  if (hit) return `**${target}:**\n\n${hit}`;
+  return `**${target} preview**\n\n${text}\n\n_Demo phrasebook only covers a few common phrases. With a Gemini key on the backend, the full text is translated properly._`;
+}
+
+function captionLocal({ platform, topic, tone }){
+  const t = topic || 'your post';
+  const tagBase = t.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean).slice(0, 3);
+  const tags = ['#' + tagBase.join(''), '#SnapGenius', '#AI', '#creators', '#trending']
+    .filter((v) => v.length > 1).join(' ');
+
+  if (platform === 'hashtags') {
+    return `**Hashtags for ${t}**\n\n${tags} #${tagBase[0] || 'daily'} #contentcreator #reels #explorepage #viral #instagood #photooftheday #inspiration`;
+  }
+  if (platform === 'youtube') {
+    return `**Title:** ${t} — you need to see this\n\n**Description:**\n${t}, explained simply. Watch till the end for the part nobody talks about.\n\n#${(tagBase[0] || 'video')} #youtube #shorts`;
+  }
+  if (platform === 'tiktok') {
+    return `**TikTok description**\n\nPOV: you finally found the ${t} content you needed 👀✨\n\n${tags}`;
+  }
+  return `**Instagram caption** (${tone})\n\n${t} — done differently. 🚀\n\nSave this for later and tag someone who needs it.\n\n${tags}`;
+}
+
+async function runWriter(){
+  const w = state.writer;
+  if (!w.topic.trim()) return toast('Add a topic or brief first');
+  if (remaining() <= 0) return openSheet(upgradeSheet());
+  state.writerLoading = true;
+  state.writerResult = '';
+  render();
+  try {
+    let text;
+    if (state.backend.status === 'live') {
+      const data = await api('/api/writer', { type: w.type, topic: w.topic, tone: w.tone, language: w.language, length: w.length });
+      if (data.usage) state.credits = data.usage;
+      text = data.result;
+    } else {
+      await new Promise((r) => setTimeout(r, 900));
+      state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
+      text = writerLocal(w);
+    }
+    state.writerResult = text;
+  } catch (e) {
+    toast(e.message || 'Generation failed');
+  }
+  state.writerLoading = false;
+  save();
+  render();
+}
+
+async function runTranslate(){
+  const tr = state.translate;
+  if (!tr.text.trim()) return toast('Enter some text first');
+  if (remaining() <= 0) return openSheet(upgradeSheet());
+  tr.loading = true;
+  tr.result = '';
+  render();
+  try {
+    let text;
+    if (state.backend.status === 'live') {
+      const data = await api('/api/translate', { text: tr.text, targetLanguage: tr.target });
+      if (data.usage) state.credits = data.usage;
+      text = data.result;
+    } else {
+      await new Promise((r) => setTimeout(r, 700));
+      state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
+      text = translateLocal(tr);
+    }
+    tr.result = text;
+  } catch (e) {
+    toast(e.message || 'Translation failed');
+  }
+  tr.loading = false;
+  save();
+  render();
+}
+
+async function runCaption(){
+  const c = state.caption;
+  if (!c.topic.trim()) return toast('Add a topic first');
+  if (remaining() <= 0) return openSheet(upgradeSheet());
+  c.loading = true;
+  c.result = '';
+  render();
+  try {
+    let text;
+    if (state.backend.status === 'live') {
+      const data = await api('/api/caption', { platform: c.platform, topic: c.topic, tone: c.tone, language: 'English', includeHashtags: true });
+      if (data.usage) state.credits = data.usage;
+      text = data.result;
+    } else {
+      await new Promise((r) => setTimeout(r, 800));
+      state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
+      text = captionLocal(c);
+    }
+    c.result = text;
+  } catch (e) {
+    toast(e.message || 'Generation failed');
+  }
+  c.loading = false;
+  save();
+  render();
+}
+
+/* =========================================================
+   Event wiring (delegated, survives re-renders)
+   ========================================================= */
+document.addEventListener('click', (e) => {
+  const tabBtn = e.target.closest('[data-tab]');
+  if (tabBtn) {
+    state.tab = tabBtn.dataset.tab;
+    if (state.tab === 'chat') state.scrollBottom = true;
+    render();
+    return;
+  }
+
+  const promptBtn = e.target.closest('[data-prompt]');
+  if (promptBtn) {
+    startChat(promptBtn.dataset.prompt);
+    return;
+  }
+
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const action = el.dataset.action;
+
+  // Clicking inside a bottom sheet must not close it via the backdrop.
+  if (action === 'close-sheet' && e.target.closest('.sheet')) return;
+
+  switch (action) {
+    case 'theme': {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      render();
+      break;
+    }
+    case 'upgrade': openSheet(upgradeSheet()); break;
+    case 'close-sheet': closeSheet(); break;
+    case 'buy': toast('Demo checkout — Play Billing will handle this in production'); break;
+    case 'home': state.tab = 'home'; render(); break;
+    case 'history': state.tab = 'history'; render(); break;
+    case 'new-chat': {
+      // Nothing is persisted until the first message is sent.
+      state.activeId = null;
+      state.tab = 'chat';
+      state.draft = '';
+      render();
+      break;
+    }
+    case 'open-chat': {
+      state.activeId = el.dataset.id;
+      state.tab = 'chat';
+      state.scrollBottom = true;
+      render();
+      break;
+    }
+    case 'del-chat': {
+      state.chats = state.chats.filter((c) => c.id !== el.dataset.id);
+      if (state.activeId === el.dataset.id) state.activeId = null;
+      toast('Conversation deleted');
+      save();
+      render();
+      break;
+    }
+    case 'go-tool': {
+      const tool = el.dataset.tool;
+      if (tool === 'chat') { state.tab = 'chat'; state.scrollBottom = true; }
+      else { state.tool = tool; state.tab = 'tools'; }
+      render();
+      break;
+    }
+    case 'tool': state.tool = el.dataset.tool; render(); break;
+    case 'w-type': state.writer.type = el.dataset.v; state.writerResult = ''; render(); break;
+    case 'c-platform': state.caption.platform = el.dataset.v; state.caption.result = ''; render(); break;
+    case 'send': {
+      const ta = $('#chat-input');
+      const text = (ta?.value || '').trim();
+      if (!text) { toast('Type a message first'); break; }
+      sendMessage(text);
+      break;
+    }
+    case 'quick-send': {
+      const inp = $('#quick');
+      const text = (inp?.value || '').trim();
+      if (!text) { inp?.focus(); break; }
+      startChat(text);
+      break;
+    }
+    case 'copy': copyText(decodeURIComponent(el.dataset.text || '')); break;
+    case 'regen': regenerate(); break;
+    case 'retry': {
+      const chat = activeChat();
+      if (chat && chat.messages[chat.messages.length - 1]?.role === 'error') {
+        chat.messages.pop();
+        save();
+        regenerate();
+      }
+      break;
+    }
+    case 'gen-writer': runWriter(); break;
+    case 'gen-translate': runTranslate(); break;
+    case 'gen-caption': runCaption(); break;
+    case 'test-backend': {
+      const inp = $('#b-url');
+      if (inp) state.backend.base = inp.value.trim().replace(/\/+$/, '') || defaultBase();
+      checkBackend();
+      toast('Checking backend…');
+      break;
+    }
+    case 'reset': {
+      state = defaults();
+      state.backend.base = defaultBase();
+      try { localStorage.removeItem(STORE); } catch (_) {}
+      render();
+      checkBackend();
+      toast('Demo data reset');
+      break;
+    }
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.id === 'chat-input') {
+    state.draft = t.value;
+    t.style.height = 'auto';
+    t.style.height = Math.min(110, t.scrollHeight) + 'px';
+    save();
+  } else if (t.id === 'quick') {
+    // handled at send time
+  } else if (t.id === 'w-topic') {
+    state.writer.topic = t.value;
+    save();
+  } else if (t.id === 't-text') {
+    state.translate.text = t.value;
+    save();
+  } else if (t.id === 'c-topic') {
+    state.caption.topic = t.value;
+    save();
+  } else if (t.id === 'b-url') {
+    state.backend.base = t.value.trim();
+    save();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'w-tone') state.writer.tone = t.value;
+  else if (t.id === 'w-length') state.writer.length = t.value;
+  else if (t.id === 'w-lang') state.writer.language = t.value;
+  else if (t.id === 't-target') state.translate.target = t.value;
+  else if (t.id === 'c-tone') state.caption.tone = t.value;
+  else return;
+  save();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'chat-input') {
+    e.preventDefault();
+    const text = e.target.value.trim();
+    if (text) sendMessage(text);
+  }
+  if (e.key === 'Enter' && e.target.id === 'quick') {
+    const text = e.target.value.trim();
+    if (text) startChat(text);
+  }
+  if (e.key === 'Escape') closeSheet();
+});
+
+/* ---------- boot ---------- */
+render();
+checkBackend();
+</script>
+</body>
+</html>
