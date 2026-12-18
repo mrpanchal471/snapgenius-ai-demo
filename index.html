@@ -575,7 +575,23 @@ main::-webkit-scrollbar{display:none}
    backend is connected (see Profile → Backend).
    ========================================================= */
 const STORE = 'snapgenius_demo_v2';
-const DEMO_TOKEN = 'demo-token';
+// Each browser gets its own demo identity so daily credits are per visitor.
+function getClientId(){
+  try {
+    let id = localStorage.getItem('snapgenius_client_id');
+    if (!id || !/^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+      id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('snapgenius_client_id', id);
+    }
+    return id;
+  } catch (_) {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+}
+const DEMO_TOKEN = 'demo-token:' + getClientId();
+// Baked fallback; ./backend.json (same-origin) always wins when present so the
+// tunnel/backend URL can change without editing this page.
+const PUBLIC_API = 'https://a9a8e952c4382b7e-152-56-141-81.serveousercontent.com';
 const $ = (s, el = document) => el.querySelector(s);
 
 const ICONS = {
@@ -629,8 +645,33 @@ function defaultBase(){
       return 'http://127.0.0.1:8080';
     }
   } catch (_) {}
-  // Public deployments run fully in-browser with sample replies by default.
-  return '';
+  // Public deployments try the live backend first, then fall back to built-in replies.
+  return PUBLIC_API;
+}
+
+function isLocalHost(){
+  try {
+    const host = location.hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '[::1]';
+  } catch (_) { return false; }
+}
+
+async function resolveBackendBase(){
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q) return q.trim().replace(/\/+$/, '');
+  } catch (_) {}
+  if (isLocalHost()) return 'http://127.0.0.1:8080';
+  try {
+    const res = await fetch('./backend.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) {
+      const j = await res.json();
+      if (j && typeof j.api === 'string' && /^https:\/\//.test(j.api.trim())) {
+        return j.api.trim().replace(/\/+$/, '');
+      }
+    }
+  } catch (_) {}
+  return PUBLIC_API;
 }
 
 function defaults(){
@@ -1101,7 +1142,7 @@ function chatScreen(){
   const messages = chat ? (chat.messages || []) : [];
   const empty = !chat || messages.length === 0;
   const mode = state.backend.status === 'live'
-    ? `<span class="mode-dot live"></span>Live backend connected`
+    ? `<span class="mode-dot live"></span>Live Gemini AI · real answers`
     : `<span class="mode-dot"></span>Demo mode · in-browser replies`;
 
   return `<div class="screen" style="padding-bottom:0">
@@ -1317,9 +1358,9 @@ function historyScreen(){
 /* ---------- profile ---------- */
 function profileScreen(){
   const b = state.backend;
-  const badge = b.status === 'live' ? '<span class="badge ok">Connected</span>'
-    : b.status === 'checking' ? '<span class="badge warn">Checking…</span>'
-    : b.status === 'offline' ? '<span class="badge off">No connection</span>'
+  const badge = b.status === 'live' ? '<span class="badge ok">Connected · live AI</span>'
+    : b.status === 'checking' ? '<span class="badge warn">Connecting…</span>'
+    : b.status === 'offline' ? '<span class="badge warn">Offline · sample replies</span>'
     : '<span class="badge ok">In-browser demo</span>';
   return `<div class="screen">
     <div class="profile-head">
@@ -1335,13 +1376,13 @@ function profileScreen(){
       <div class="row-item" style="display:block">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
           <span class="ic" style="background:rgba(34,211,238,.14);color:#67e8f9">${icon('link', 16)}</span>
-          <div class="txt"><b>Backend API</b><span>Optional — live Gemini replies via Express</span></div>
+          <div class="txt"><b>Backend API</b><span>Gemini answers via the SnapGenius Express API</span></div>
         </div>
         <div class="field" style="margin:0 0 8px">
           <input id="b-url" value="${esc(b.base)}" placeholder="https://api.yourdomain.com" />
         </div>
         <button class="cta" style="padding:11px" data-action="test-backend">Test connection</button>
-        <div class="hint" style="margin:8px 0 0">This demo works fully in your browser with sample replies. Connect your own SnapGenius backend (or open this page with <b>?api=https://…</b>) for real AI.</div>
+        <div class="hint" style="margin:8px 0 0">Live Gemini answers via the SnapGenius API. If the backend can't be reached, the demo automatically switches to built-in sample replies. You can also connect your own backend with <b>?api=https://…</b>.</div>
       </div>
     </div>
 
@@ -1378,7 +1419,7 @@ function profileScreen(){
       </ul>
     </div>
 
-    <p class="hint" style="text-align:center;margin-top:18px">SnapGenius AI · v1.0.0 · public browser demo · sample AI replies</p>
+    <p class="hint" style="text-align:center;margin-top:18px">SnapGenius AI · v1.0.0 · public browser demo · powered by Gemini</p>
   </div>`;
 }
 
@@ -1780,17 +1821,24 @@ document.addEventListener('click', (e) => {
     case 'gen-caption': runCaption(); break;
     case 'test-backend': {
       const inp = $('#b-url');
-      if (inp) state.backend.base = inp.value.trim().replace(/\/+$/, '') || defaultBase();
-      checkBackend();
+      const raw = inp ? inp.value.trim().replace(/\/+$/, '') : '';
+      state.backend.manual = !!raw;
+      if (raw) {
+        state.backend.base = raw;
+        checkBackend();
+      } else {
+        bootBackend(true);
+      }
       toast('Checking backend…');
       break;
     }
     case 'reset': {
       state = defaults();
-      state.backend.base = defaultBase();
+      state.backend.base = '';
+      state.backend.manual = false;
       try { localStorage.removeItem(STORE); } catch (_) {}
       render();
-      checkBackend();
+      bootBackend(true);
       toast('Demo data reset');
       break;
     }
@@ -1846,8 +1894,21 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- boot ---------- */
+async function bootBackend(force){
+  if (!force && state.backend.manual) {
+    checkBackend();
+    return;
+  }
+  let hasQuery = false;
+  try { hasQuery = !!new URLSearchParams(location.search).get('api'); } catch (_) {}
+  state.backend.manual = hasQuery;
+  const base = await resolveBackendBase();
+  if (base) state.backend.base = base;
+  await checkBackend();
+}
+
 render();
-checkBackend();
+bootBackend();
 </script>
 </body>
 </html>
