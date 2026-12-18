@@ -493,6 +493,46 @@ main::-webkit-scrollbar{display:none}
 .hist-item .del{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--dim)}
 .hist-item .del:active{background:rgba(251,113,133,.12);color:var(--danger)}
 
+/* ---------- account / sign-in ---------- */
+.avatar-btn{
+  width:38px;height:38px;border-radius:12px;flex:0 0 38px;
+  display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;
+  background:var(--grad);border:1px solid rgba(255,255,255,.16);
+}
+.oauth-btn{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:12px 14px;border-radius:14px;background:var(--surface);
+  border:1px solid var(--line-strong);font-size:13px;font-weight:700;
+  transition:transform .15s,border-color .2s;
+}
+.oauth-btn:active{transform:scale(.985)}
+.oauth-btn:disabled{opacity:.55;cursor:not-allowed}
+.g-mark{
+  width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:0 0 22px;
+  background:#fff;border:1px solid #dadce0;color:#4285f4;font-weight:800;font-size:15px;line-height:1;
+}
+.divider{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--dim);font-size:11px;font-weight:600}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.gsi-wrap{display:flex;justify-content:center;min-height:40px}
+.auth-error{
+  margin:0 0 12px;padding:10px 12px;border-radius:12px;
+  background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.3);
+  color:#ffd3da;font-size:12px;line-height:1.45;
+}
+[data-theme="light"] .auth-error{color:#b4233a}
+.auth-error[hidden]{display:none}
+.auth-switch{text-align:center;font-size:12px;color:var(--muted);margin:12px 0 0}
+.auth-switch button{color:var(--primary-2);font-weight:800}
+.auth-guest{width:100%;text-align:center;margin-top:8px;padding:10px;font-size:12px;font-weight:700;color:var(--muted)}
+.account-card{padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);margin-bottom:4px}
+.account-card .row{display:flex;align-items:center;gap:12px}
+.account-card .av{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:0 0 42px;background:var(--grad);color:#fff;font-weight:800;font-size:16px}
+.account-card b{display:block;font-size:13.5px}
+.account-card span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.45;overflow-wrap:anywhere}
+.account-card .actions{display:flex;gap:8px;margin-top:12px}
+.account-card .actions button{flex:1;padding:10px 12px;border-radius:12px;font-size:12.5px;font-weight:800;border:1px solid var(--line);background:var(--surface-2)}
+.account-card .actions button.primary{background:var(--grad);color:#fff;border-color:transparent}
+
 /* ---------- tab bar ---------- */
 .tabbar{
   display:flex;align-items:center;justify-content:space-around;
@@ -589,6 +629,18 @@ function getClientId(){
   }
 }
 const DEMO_TOKEN = 'demo-token:' + getClientId();
+// Optional signed-in account session (email/password or Google). When present
+// it replaces the per-browser guest demo token on every API call.
+const ACCOUNT_KEY = 'snapgenius_account_token';
+function getAccountToken(){
+  try { return localStorage.getItem(ACCOUNT_KEY) || ''; } catch (_) { return ''; }
+}
+function setAccountToken(token){
+  try { token ? localStorage.setItem(ACCOUNT_KEY, token) : localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+}
+function authHeaders(){
+  return { Authorization: 'Bearer ' + (getAccountToken() || DEMO_TOKEN) };
+}
 // Baked fallback; ./backend.json (same-origin) always wins when present so the
 // tunnel/backend URL can change without editing this page.
 const PUBLIC_API = 'https://55c015cf2768ad4e-152-56-141-81.serveousercontent.com';
@@ -689,7 +741,8 @@ function defaults(){
     caption: { platform: 'instagram', topic: '', tone: 'casual', result: '', loading: false },
     writerResult: '',
     writerLoading: false,
-    backend: { base: defaultBase(), status: 'checking' }
+    backend: { base: defaultBase(), status: 'checking' },
+    auth: { config: null, user: null, pending: false, error: null, mode: 'signin' }
   };
 }
 let state = loadState();
@@ -943,7 +996,8 @@ async function checkBackend(){
     state.backend.info = data;
     try {
       const u = await fetch(state.backend.base + '/api/usage', {
-        headers: { Authorization: 'Bearer ' + DEMO_TOKEN }
+        headers: authHeaders(),
+        cache: 'no-store'
       }).then((r) => r.json());
       if (u && u.usage) state.credits = u.usage;
     } catch (_) {}
@@ -972,7 +1026,7 @@ async function api(path, body, requestKey){
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + DEMO_TOKEN,
+          ...authHeaders(),
           ...(requestKey ? { 'Idempotency-Key': requestKey } : {})
         },
         body: JSON.stringify(body),
@@ -1026,6 +1080,306 @@ async function aiChat(prompt, history){
 }
 
 /* =========================================================
+   Accounts — email/password + Google (server verified)
+   ========================================================= */
+const authBase = () => String(state.backend.base || '').replace(/\/+$/, '');
+const isAccountServer = () => {
+  const cfg = state.auth.config;
+  return !cfg || cfg.accountsEnabled !== false;
+};
+
+function authDisplayName(user){
+  if (!user) return 'Guest';
+  const name = String(user.name || '').trim();
+  if (name) return name;
+  const email = String(user.email || '').trim();
+  if (email) return email.split('@')[0];
+  return 'Member';
+}
+function authInitial(user){
+  return (authDisplayName(user).trim()[0] || 'G').toUpperCase();
+}
+function providerLabel(user){
+  const p = user && user.provider;
+  if (p === 'google') return 'Google account';
+  if (p === 'password') return 'Email account';
+  return 'Signed in';
+}
+
+async function loadAuthConfig(){
+  if (!authBase() || state.backend.status !== 'live') return;
+  try {
+    const res = await fetch(authBase() + '/api/auth/config', { cache: 'no-store' });
+    if (res.ok) state.auth.config = await res.json();
+  } catch (_) {}
+}
+
+async function restoreAccount(){
+  const token = getAccountToken();
+  if (!token || !authBase() || state.backend.status !== 'live') return;
+  try {
+    const res = await fetch(authBase() + '/api/auth/me', {
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.user && !data.demo) state.auth.user = data.user;
+      else { setAccountToken(''); state.auth.user = null; }
+    } else if (res.status === 401) {
+      // Expired or revoked session: quietly return to guest demo credits.
+      setAccountToken('');
+      state.auth.user = null;
+    }
+  } catch (_) {}
+  save();
+}
+
+async function refreshUsage(){
+  if (!authBase() || state.backend.status !== 'live') return;
+  try {
+    let res = await fetch(authBase() + '/api/usage', { headers: authHeaders(), cache: 'no-store' });
+    if (res.status === 401 && getAccountToken()) {
+      setAccountToken('');
+      state.auth.user = null;
+      res = await fetch(authBase() + '/api/usage', { headers: authHeaders(), cache: 'no-store' });
+    }
+    if (!res.ok) return;
+    const data = await res.json().catch(() => null);
+    if (data && data.usage) { state.credits = data.usage; save(); }
+  } catch (_) {}
+}
+
+async function authRequest(path, body){
+  let res;
+  try {
+    res = await fetch(authBase() + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+  } catch (_) {
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error((data && data.error && data.error.message) || 'Request failed (' + res.status + ')');
+    err.code = data && data.error && data.error.code;
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function setAuthError(message){
+  state.auth.error = message || null;
+  const box = $('#auth-error');
+  if (!box) return;
+  if (message) { box.textContent = message; box.hidden = false; }
+  else { box.textContent = ''; box.hidden = true; }
+}
+
+function setAuthBusy(busy, label){
+  state.auth.pending = busy;
+  const btn = $('#auth-submit');
+  if (btn) {
+    btn.disabled = busy;
+    const txt = btn.querySelector('span');
+    if (txt) {
+      txt.textContent = busy ? (label || 'Please wait…') : (state.auth.mode === 'signup' ? 'Create account' : 'Sign in');
+    }
+  }
+  const sheet = $('#sheet-root');
+  if (sheet) {
+    sheet.querySelectorAll('input, [data-action="auth-mode"], [data-action="continue-guest"]').forEach((el) => { el.disabled = busy; });
+  }
+}
+
+function finishSignIn(data, how){
+  if (!data || !data.token || !data.user) throw new Error('Sign in did not complete. Please try again.');
+  setAccountToken(data.token);
+  state.auth.user = data.user;
+  state.auth.error = null;
+  state.auth.pending = false;
+  closeSheet();
+  render();
+  refreshUsage().then(() => { if (state.tab === 'profile' || state.tab === 'home') render(); });
+  toast('Signed in with ' + (how || 'your account'));
+}
+
+async function submitAuthForm(form){
+  if (state.auth.pending) return;
+  const mode = state.auth.mode === 'signup' ? 'signup' : 'signin';
+  const name = (form.querySelector('#auth-name')?.value || '').trim();
+  const email = (form.querySelector('#auth-email')?.value || '').trim();
+  const password = form.querySelector('#auth-password')?.value || '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAuthError('Please enter a valid email address.'); return; }
+  if (mode === 'signup' && password.length < 8) { setAuthError('Password must be at least 8 characters.'); return; }
+  if (!password) { setAuthError('Please enter your password.'); return; }
+  setAuthError(null);
+  setAuthBusy(true, mode === 'signup' ? 'Creating account…' : 'Signing in…');
+  try {
+    const data = mode === 'signup'
+      ? await authRequest('/api/auth/register', { name: name || undefined, email, password })
+      : await authRequest('/api/auth/login', { email, password });
+    finishSignIn(data, mode === 'signup' ? 'your new account' : 'email');
+  } catch (err) {
+    setAuthBusy(false);
+    setAuthError(err.message || 'Sign in failed. Please try again.');
+  }
+}
+
+async function completeGoogleSignIn(response){
+  if (state.auth.pending) return;
+  const idToken = response && response.credential;
+  if (!idToken) { setAuthError('Google did not return a sign-in token. Please try again.'); return; }
+  setAuthError(null);
+  setAuthBusy(true, 'Signing in with Google…');
+  try {
+    const data = await authRequest('/api/auth/google', { idToken });
+    finishSignIn(data, 'Google');
+  } catch (err) {
+    setAuthBusy(false);
+    setAuthError(err.message || 'Google sign-in failed. Please try again.');
+  }
+}
+
+const GIS_SRC = 'https://accounts.google.com/gsi/client';
+let gisPromise = null;
+function loadGisScript(){
+  if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
+  if (!gisPromise) {
+    gisPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = GIS_SRC; s.async = true; s.defer = true;
+      s.onload = () => resolve();
+      s.onerror = () => { gisPromise = null; reject(new Error('Could not load Google sign-in.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return gisPromise;
+}
+
+function showGoogleUnavailable(){
+  const holder = $('#gsi-btn');
+  if (holder) holder.innerHTML = '<p class="hint" style="margin:2px 0 0;text-align:center">Google sign-in could not be loaded. Check your connection or use email instead.</p>';
+}
+
+function mountGoogleButton(){
+  const holder = $('#gsi-btn');
+  const clientId = state.auth.config && state.auth.config.googleClientId;
+  if (!holder || !clientId) return;
+  const paint = () => {
+    try {
+      if (!(window.google && window.google.accounts && window.google.accounts.id)) return false;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: completeGoogleSignIn,
+        ux_mode: 'popup',
+        auto_select: false
+      });
+      window.google.accounts.id.renderButton(holder, {
+        theme: state.theme === 'dark' ? 'filled_black' : 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        width: 340
+      });
+      return true;
+    } catch (_) { return false; }
+  };
+  if (paint()) return;
+  loadGisScript().then(() => { if (!paint()) showGoogleUnavailable(); }).catch(showGoogleUnavailable);
+}
+
+function authSheet(){
+  const cfg = state.auth.config;
+  if (cfg && cfg.accountsEnabled === false) {
+    return `<div class="overlay" data-action="close-sheet">
+      <div class="sheet">
+        <div class="handle"></div>
+        <h2>Accounts</h2>
+        <p class="sub">This server handles accounts through Firebase, so the browser demo only offers guest credits right now.</p>
+        <button type="button" class="cta" data-action="continue-guest">Continue as guest</button>
+      </div>
+    </div>`;
+  }
+  const signup = state.auth.mode === 'signup';
+  const googleConfigured = !!(cfg && cfg.googleClientId);
+  return `<div class="overlay" data-action="close-sheet">
+    <div class="sheet">
+      <div class="handle"></div>
+      <h2>${signup ? 'Create your account' : 'Welcome back'}</h2>
+      <p class="sub">${signup ? 'Sign up with email or Google to keep your daily credits with your account.' : 'Sign in to pick up where you left off.'}</p>
+      ${googleConfigured
+        ? '<div id="gsi-btn" class="gsi-wrap"></div>'
+        : `<button type="button" class="oauth-btn" disabled aria-disabled="true"><span class="g-mark">G</span>Continue with Google</button>
+           <p class="hint" style="margin:8px 2px 0">Google sign-in isn't enabled on this server yet — use email &amp; password, or continue as guest.</p>`}
+      <div class="divider">or use email</div>
+      <form id="auth-form" novalidate>
+        ${signup ? '<div class="field"><label for="auth-name">Name</label><input id="auth-name" name="name" type="text" autocomplete="name" maxlength="60" placeholder="Your name" /></div>' : ''}
+        <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" /></div>
+        <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${signup ? 'At least 8 characters' : 'Your password'}" /></div>
+        <div id="auth-error" class="auth-error" role="alert" ${state.auth.error ? '' : 'hidden'}>${esc(state.auth.error || '')}</div>
+        <button type="submit" id="auth-submit" class="cta"><span>${signup ? 'Create account' : 'Sign in'}</span></button>
+      </form>
+      <p class="auth-switch">${signup ? 'Already have an account?' : 'New to SnapGenius?'} <button type="button" data-action="auth-mode" data-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Sign in' : 'Create an account'}</button></p>
+      <button type="button" class="auth-guest" data-action="continue-guest">Continue as guest (local demo credits)</button>
+    </div>
+  </div>`;
+}
+
+function openAuth(mode){
+  state.auth.mode = mode === 'signup' ? 'signup' : 'signin';
+  state.auth.error = null;
+  openSheet(authSheet());
+  if (state.auth.config && state.auth.config.googleClientId) mountGoogleButton();
+}
+
+async function signOutAccount(){
+  setAccountToken('');
+  state.auth.user = null;
+  state.auth.error = null;
+  state.auth.pending = false;
+  closeSheet();
+  render();
+  await refreshUsage();
+  if (state.tab === 'profile' || state.tab === 'home') render();
+  toast('Signed out');
+}
+
+function accountSection(){
+  const user = state.auth.user;
+  if (user) {
+    return `<div class="section-head" style="margin-top:4px"><h2>Account</h2><span class="badge ok">Signed in</span></div>
+      <div class="account-card">
+        <div class="row">
+          <div class="av">${esc(authInitial(user))}</div>
+          <div style="flex:1;min-width:0">
+            <b>${esc(authDisplayName(user))}</b>
+            <span>${esc(providerLabel(user))}${user.email ? ' · ' + esc(user.email) : ''}</span>
+          </div>
+        </div>
+        <div class="actions"><button type="button" data-action="signout">Sign out</button></div>
+      </div>`;
+  }
+  return `<div class="section-head" style="margin-top:4px"><h2>Account</h2><span class="badge warn">Guest</span></div>
+    <div class="account-card">
+      <div class="row">
+        <div class="av" style="background:var(--surface-3);color:var(--muted)">${icon('user', 18)}</div>
+        <div style="flex:1;min-width:0">
+          <b>Save your daily credits</b>
+          <span>Sign in with email or Google to attach credits to your own account.</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" data-action="auth">Sign in</button>
+        <button type="button" data-action="auth-signup">Create account</button>
+      </div>
+    </div>`;
+}
+
+/* =========================================================
    Render
    ========================================================= */
 function render(){
@@ -1054,6 +1408,9 @@ function topbar(){
     <button class="credit-pill" data-action="upgrade" aria-label="Daily credits">
       <span class="dot ${cls}"></span>${left}<span style="opacity:.5">/${state.credits.limit || 20}</span>
     </button>
+    ${state.auth.user
+      ? `<button class="avatar-btn" data-tab="profile" aria-label="Account">${esc(authInitial(state.auth.user))}</button>`
+      : `<button class="icon-btn" data-action="auth" aria-label="Sign in">${icon('user', 17)}</button>`}
     <button class="icon-btn" data-action="theme" aria-label="Toggle theme">
       ${icon(state.theme === 'dark' ? 'sun' : 'moon', 17)}
     </button>
@@ -1400,16 +1757,20 @@ function profileScreen(){
     : b.status === 'checking' ? '<span class="badge warn">Connecting…</span>'
     : b.status === 'offline' ? '<span class="badge warn">Offline · sample replies</span>'
     : '<span class="badge ok">In-browser demo</span>';
+  const user = state.auth.user;
   return `<div class="screen">
     <div class="profile-head">
-      <div class="av">S</div>
-      <div>
-        <h1>Demo User</h1>
+      <div class="av">${user ? esc(authInitial(user)) : 'G'}</div>
+      <div style="min-width:0">
+        <h1>${esc(user ? authDisplayName(user) : 'Guest')}</h1>
+        <p style="overflow-wrap:anywhere">${user ? esc(providerLabel(user) + (user.email ? ' · ' + user.email : '')) : 'Not signed in · local demo credits'}</p>
         <p>${state.credits.plan === 'pro' ? 'Pro member' : 'Free plan'} · ${remaining()} credits left</p>
       </div>
     </div>
 
-    <div class="section-head" style="margin-top:4px"><h2>Backend</h2>${badge}</div>
+    ${accountSection()}
+
+    <div class="section-head" style="margin-top:16px"><h2>Backend</h2>${badge}</div>
     <div class="list-card">
       <div class="row-item" style="display:block">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
@@ -1451,7 +1812,7 @@ function profileScreen(){
     <div class="card notes">
       <ul style="margin:0;padding-left:16px">
         <li>Gemini API key stays on the server only.</li>
-        <li>Firebase ID tokens are verified on every request.</li>
+        <li>Account and Google tokens are verified on every request.</li>
         <li>Credits and daily limits are enforced server-side.</li>
         <li>Ads stay off until consent and AdMob config are done.</li>
       </ul>
@@ -1872,6 +2233,17 @@ document.addEventListener('click', (e) => {
     case 'gen-writer': runWriter(); break;
     case 'gen-translate': runTranslate(); break;
     case 'gen-caption': runCaption(); break;
+    case 'auth': openAuth('signin'); break;
+    case 'auth-signup': openAuth('signup'); break;
+    case 'auth-mode': {
+      state.auth.mode = el.dataset.mode === 'signup' ? 'signup' : 'signin';
+      state.auth.error = null;
+      openSheet(authSheet());
+      if (state.auth.config && state.auth.config.googleClientId) mountGoogleButton();
+      break;
+    }
+    case 'continue-guest': closeSheet(); toast('Continuing as guest — credits stay in this browser'); break;
+    case 'signout': signOutAccount(); break;
     case 'test-backend': {
       const inp = $('#b-url');
       const raw = inp ? inp.value.trim().replace(/\/+$/, '') : '';
@@ -1886,6 +2258,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'reset': {
+      setAccountToken('');
       state = defaults();
       state.backend.base = '';
       state.backend.manual = false;
@@ -1895,6 +2268,13 @@ document.addEventListener('click', (e) => {
       toast('Demo data reset');
       break;
     }
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  if (e.target && e.target.id === 'auth-form') {
+    e.preventDefault();
+    submitAuthForm(e.target);
   }
 });
 
@@ -1958,6 +2338,12 @@ async function bootBackend(force){
   const base = await resolveBackendBase();
   if (base) state.backend.base = base;
   await checkBackend();
+  if (state.backend.status === 'live') {
+    await loadAuthConfig();
+    await restoreAccount();
+    await refreshUsage();
+  }
+  render();
 }
 
 render();
