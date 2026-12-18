@@ -955,8 +955,9 @@ async function checkBackend(){
 }
 
 async function api(path, body){
+  const RETRYABLE = new Set([408, 500, 502, 503, 504]);
   let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 40000);
     let res;
@@ -968,13 +969,14 @@ async function api(path, body){
         signal: ctrl.signal
       });
     } catch (error) {
-      // Transient network hiccup: retry once before giving up.
+      // Network hiccup / timeout: retry briefly before giving up.
       lastError = error;
-      if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 700));
+      lastError.retryable = true;
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, attempt === 0 ? 600 : 1600));
         continue;
       }
-      throw new Error('Could not reach the AI service. Please retry.');
+      throw lastError;
     } finally {
       clearTimeout(timer);
     }
@@ -982,6 +984,13 @@ async function api(path, body){
     if (!res.ok) {
       const err = new Error(data?.error?.message || 'Request failed (' + res.status + ')');
       err.code = data?.error?.code;
+      err.status = res.status;
+      err.retryable = !data && RETRYABLE.has(res.status); // gateway hiccup, not an API answer
+      if (err.retryable && attempt < 2) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, attempt === 0 ? 600 : 1600));
+        continue;
+      }
       throw err;
     }
     return data;
@@ -991,11 +1000,17 @@ async function api(path, body){
 
 async function aiChat(prompt, history){
   if (state.backend.status === 'live') {
-    const data = await api('/api/chat', { message: prompt, history });
-    if (data.usage) state.credits = data.usage;
-    return { text: data.reply, demo: data.demo !== false };
+    try {
+      const data = await api('/api/chat', { message: prompt, history });
+      if (data.usage) state.credits = data.usage;
+      return { text: data.reply, demo: data.demo !== false };
+    } catch (err) {
+      // Quota / auth / validation errors are shown as-is; only an unreachable
+      // backend falls back to a clearly-labelled built-in sample reply.
+      if (!err.retryable) throw err;
+    }
   }
-  await new Promise((r) => setTimeout(r, 700 + Math.random() * 700));
+  await new Promise((r) => setTimeout(r, 500 + Math.random() * 400));
   state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
   return { text: localReply(prompt), demo: true };
 }
@@ -1664,11 +1679,16 @@ async function runWriter(){
   try {
     let text;
     if (state.backend.status === 'live') {
-      const data = await api('/api/writer', { type: w.type, topic: w.topic, tone: w.tone, language: w.language, length: w.length });
-      if (data.usage) state.credits = data.usage;
-      text = data.result;
-    } else {
-      await new Promise((r) => setTimeout(r, 900));
+      try {
+        const data = await api('/api/writer', { type: w.type, topic: w.topic, tone: w.tone, language: w.language, length: w.length });
+        if (data.usage) state.credits = data.usage;
+        text = data.result;
+      } catch (err) {
+        if (!err.retryable) throw err;
+      }
+    }
+    if (text === undefined) {
+      await new Promise((r) => setTimeout(r, 500));
       state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
       text = writerLocal(w);
     }
@@ -1691,11 +1711,16 @@ async function runTranslate(){
   try {
     let text;
     if (state.backend.status === 'live') {
-      const data = await api('/api/translate', { text: tr.text, targetLanguage: tr.target });
-      if (data.usage) state.credits = data.usage;
-      text = data.result;
-    } else {
-      await new Promise((r) => setTimeout(r, 700));
+      try {
+        const data = await api('/api/translate', { text: tr.text, targetLanguage: tr.target });
+        if (data.usage) state.credits = data.usage;
+        text = data.result;
+      } catch (err) {
+        if (!err.retryable) throw err;
+      }
+    }
+    if (text === undefined) {
+      await new Promise((r) => setTimeout(r, 500));
       state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
       text = translateLocal(tr);
     }
@@ -1718,11 +1743,16 @@ async function runCaption(){
   try {
     let text;
     if (state.backend.status === 'live') {
-      const data = await api('/api/caption', { platform: c.platform, topic: c.topic, tone: c.tone, language: 'English', includeHashtags: true });
-      if (data.usage) state.credits = data.usage;
-      text = data.result;
-    } else {
-      await new Promise((r) => setTimeout(r, 800));
+      try {
+        const data = await api('/api/caption', { platform: c.platform, topic: c.topic, tone: c.tone, language: 'English', includeHashtags: true });
+        if (data.usage) state.credits = data.usage;
+        text = data.result;
+      } catch (err) {
+        if (!err.retryable) throw err;
+      }
+    }
+    if (text === undefined) {
+      await new Promise((r) => setTimeout(r, 500));
       state.credits = { ...state.credits, used: (state.credits.used || 0) + 1 };
       text = captionLocal(c);
     }
