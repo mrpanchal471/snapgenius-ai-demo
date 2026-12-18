@@ -954,7 +954,13 @@ async function checkBackend(){
   if (state.tab === 'profile' || state.tab === 'home') render();
 }
 
-async function api(path, body){
+function newRequestKey(){
+  return 'rq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+}
+
+// requestKey is reused across retries so the server replays the first result
+// (Idempotency-Key) instead of charging the visitor's credits twice.
+async function api(path, body, requestKey){
   const RETRYABLE = new Set([408, 500, 502, 503, 504]);
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -964,7 +970,11 @@ async function api(path, body){
     try {
       res = await fetch(state.backend.base + path, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DEMO_TOKEN },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + DEMO_TOKEN,
+          ...(requestKey ? { 'Idempotency-Key': requestKey } : {})
+        },
         body: JSON.stringify(body),
         signal: ctrl.signal
       });
@@ -1001,7 +1011,7 @@ async function api(path, body){
 async function aiChat(prompt, history){
   if (state.backend.status === 'live') {
     try {
-      const data = await api('/api/chat', { message: prompt, history });
+      const data = await api('/api/chat', { message: prompt, history }, newRequestKey());
       if (data.usage) state.credits = data.usage;
       return { text: data.reply, demo: data.demo !== false };
     } catch (err) {
@@ -1680,7 +1690,7 @@ async function runWriter(){
     let text;
     if (state.backend.status === 'live') {
       try {
-        const data = await api('/api/writer', { type: w.type, topic: w.topic, tone: w.tone, language: w.language, length: w.length });
+        const data = await api('/api/writer', { type: w.type, topic: w.topic, tone: w.tone, language: w.language, length: w.length }, newRequestKey());
         if (data.usage) state.credits = data.usage;
         text = data.result;
       } catch (err) {
@@ -1712,7 +1722,7 @@ async function runTranslate(){
     let text;
     if (state.backend.status === 'live') {
       try {
-        const data = await api('/api/translate', { text: tr.text, targetLanguage: tr.target });
+        const data = await api('/api/translate', { text: tr.text, targetLanguage: tr.target }, newRequestKey());
         if (data.usage) state.credits = data.usage;
         text = data.result;
       } catch (err) {
@@ -1744,7 +1754,7 @@ async function runCaption(){
     let text;
     if (state.backend.status === 'live') {
       try {
-        const data = await api('/api/caption', { platform: c.platform, topic: c.topic, tone: c.tone, language: 'English', includeHashtags: true });
+        const data = await api('/api/caption', { platform: c.platform, topic: c.topic, tone: c.tone, language: 'English', includeHashtags: true }, newRequestKey());
         if (data.usage) state.credits = data.usage;
         text = data.result;
       } catch (err) {
