@@ -1854,6 +1854,7 @@ function upgradeSheet(){
 }
 
 function openSheet(html){
+  closeSheet();
   const el = document.createElement('div');
   el.id = 'sheet-root';
   el.innerHTML = html;
