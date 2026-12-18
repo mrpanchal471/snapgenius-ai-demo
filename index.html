@@ -708,22 +708,43 @@ function isLocalHost(){
   } catch (_) { return false; }
 }
 
+async function readBackendJson(url){
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (j && typeof j.api === 'string' && /^https:\/\//.test(j.api.trim())) {
+      return { api: j.api.trim().replace(/\/+$/, ''), updatedAt: Date.parse(j.updatedAt) || 0 };
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function backendHealthy(api){
+  try {
+    const res = await fetch(api + '/api/health', { cache: 'no-store' });
+    return res.ok;
+  } catch (_) { return false; }
+}
+
 async function resolveBackendBase(){
   try {
     const q = new URLSearchParams(location.search).get('api');
     if (q) return q.trim().replace(/\/+$/, '');
   } catch (_) {}
   if (isLocalHost()) return 'http://127.0.0.1:8080';
-  try {
-    const res = await fetch('./backend.json?ts=' + Date.now(), { cache: 'no-store' });
-    if (res.ok) {
-      const j = await res.json();
-      if (j && typeof j.api === 'string' && /^https:\/\//.test(j.api.trim())) {
-        return j.api.trim().replace(/\/+$/, '');
-      }
-    }
-  } catch (_) {}
-  return PUBLIC_API;
+  // The tunnel URL rotates, so the supervisor publishes it to backend.json.
+  // GitHub Pages can lag behind a push by ~1 minute; raw.githubusercontent.com
+  // usually updates faster. Check both, prefer the newest healthy one.
+  const now = Date.now();
+  const found = (await Promise.all([
+    readBackendJson('./backend.json?ts=' + now),
+    readBackendJson('https://raw.githubusercontent.com/mrpanchal471/snapgenius-ai-demo/main/backend.json?ts=' + now)
+  ])).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt);
+  for (const candidate of found) {
+    if (await backendHealthy(candidate.api)) return candidate.api;
+  }
+  return found.length ? found[0].api : PUBLIC_API;
 }
 
 function defaults(){
